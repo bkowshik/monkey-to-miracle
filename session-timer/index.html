@@ -330,7 +330,7 @@ function reset() {
 function download() {
   const p = n => String(n).padStart(2, '0');
   const d = wall0;
-  const name = `timer-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.tsv`;
+  const name = `session-timer-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.tsv`;
   const rows = ['onset_s\tclock\tevent', ...log.map(r => `${r.onset.toFixed(3)}\t${r.clock}\t${r.event}`)];
   const url = URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/tab-separated-values' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
