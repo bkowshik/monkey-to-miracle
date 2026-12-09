@@ -1,0 +1,32 @@
+# Session timer
+
+> Speaks each cue of a session, so I can keep my eyes closed.
+
+<img src="screenshot.png" alt="The session timer in light mode, 5:16 left in the meditation block" width="460">
+
+One HTML page, nothing to install. It runs the 13:46 session from the [session timeline](../docs/session-timeline.md): five blocks of 1 – 2 – 7:46 – 2 – 1 minutes. At each cue it rings a soft bell and speaks: "Close your eyes", "Start the meditation", "Open your eyes" and, at the end, "Stop the recording".
+
+## Use
+
+1. Open `index.html` in a browser and press **Test sound** to check the volume.
+2. Start the EEG recording (I press Record in Chords-Web), then press **Start**.
+3. Follow the cues. Keep the window visible: browsers slow timers in hidden tabs. The page keeps the screen awake where the browser allows it.
+4. When it says so, stop the recording and press **Download log**.
+
+## Log
+
+A tab-separated file, `session-timer-YYYYMMDD-HHMMSS.tsv`, with one row per event:
+
+| Column | What it holds |
+|---|---|
+| `onset_s` | Seconds since **Start** |
+| `clock` | Wall-clock time, 24-hour |
+| `event` | `start`, `close eyes`, `start meditation`, `open eyes`, `stop recording`; also `stopped early`, `page hidden` and `page visible` |
+
+## Theme
+
+The switcher at the top right picks **System**, **Light** or **Dark**. System follows the computer's setting. A Light or Dark choice is remembered in that browser.
+
+## Test mode
+
+Add `?speed=N` to the URL to run N times faster: `index.html?speed=60` runs a whole session in about 14 seconds.
