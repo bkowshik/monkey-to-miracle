@@ -4,7 +4,7 @@
 
 <img src="screenshot.png" alt="The session timer in light mode, 5:16 left in the meditation block" width="460">
 
-One HTML page, nothing to install. It runs the 13:46 session from the [session timeline](../docs/session-timeline.md): five blocks of 1 – 2 – 7:46 – 2 – 1 minutes. At each cue it rings a soft bell and speaks: "Close your eyes", "Start the meditation", "Open your eyes" and, at the end, "Stop the recording".
+One HTML page, nothing to install. It runs the 13:46 session from the [session timeline](../docs/session-timeline.md): five blocks of 1 – 2 – 7:46 – 2 – 1 minutes. At each cue it rings a soft bell and speaks: "Close your eyes", "Start the meditation", "End of meditation. Keep your eyes closed", "Open your eyes" and, at the end, "Stop the recording".
 
 ## Use
 
@@ -21,7 +21,7 @@ A tab-separated file, `session-timer-YYYYMMDD-HHMMSS.tsv`, with one row per even
 |---|---|
 | `onset_s` | Seconds since **Start** |
 | `clock` | Wall-clock time, 24-hour |
-| `event` | `start`, `close eyes`, `start meditation`, `open eyes`, `stop recording`; also `stopped early`, `page hidden` and `page visible` |
+| `event` | `start`, `close eyes`, `start meditation`, `end meditation`, `open eyes`, `stop recording`; also `stopped early`, `page hidden` and `page visible` |
 
 ## Theme
 
