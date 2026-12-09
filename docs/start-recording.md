@@ -61,7 +61,8 @@ Filters are written into the CSV, and a 1 Hz high-pass is always on. Use the sam
 
 ### 6. Check the signal (30 s)
 
-- Blink: sharp spikes.
+- Blink: a sharp dip on CH1, one per blink.
+- CH2 and CH3 stay flat. Nothing is plugged into them.
 - Clench the jaw: bursts of fast noise.
 - Close the eyes for 10 s: a ~10 Hz ripple may appear (alpha).
 - Flat or drifting trace: press the electrodes down and check the snaps.
@@ -95,6 +96,7 @@ Filters are written into the CSV, and a 1 Hz high-pass is always on. Use the sam
 | No popup at all | In `chrome://flags`, enable **Experimental Web Platform features**. Relaunch Chrome. |
 | Disconnects mid-recording | Chords-Web stops the recording after 1 s without data. What came before is kept. Move the Mac closer, reconnect, record again. |
 | Strong 50 Hz hum | Charger and USB unplugged? Electrodes pressed firmly? |
+| Red battery icon with `!` (far right) | Normal for the first ~10 s. If it stays, click it. **Old Firmware Detected** means flash **Chords BLE** again. |
 
 ## Sources
 
