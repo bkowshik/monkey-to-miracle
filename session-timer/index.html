@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🐒 ✨ Session timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Google+Sans+Code:wght@400;500&display=swap">
+<style>
+  /* Palette and type from bkowshik.in */
+  :root {
+    --background: #faf9f5; --foreground: #141413; --ink-soft: #30302e;
+    --accent: #5b4fc9; --accent-foreground: #ffffff;
+    --muted-foreground: #6b6a63;
+    --surface: #f4f2ea; --border: #e5e2d7;
+    --serif: "Source Serif 4", Georgia, serif;
+    --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
+    /* Vertical rhythm scales with the window height, so one column always fits. */
+    --gap: clamp(8px, 1.6vh, 16px);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #1b1a18; --foreground: #eeede7; --ink-soft: #cfcdc4;
+      --accent: #b4a9ff; --accent-foreground: #17142e;
+      --muted-foreground: #a3a197;
+      --surface: #22211f; --border: #353430;
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--background); color: var(--foreground);
+    font: 15px/1.45 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); }
+
+  /* One column, exactly one screen tall. */
+  .app {
+    height: 100dvh; max-width: 520px; margin: 0 auto;
+    padding: clamp(12px, 2.5vh, 28px) 16px;
+    display: flex; flex-direction: column; gap: var(--gap);
+  }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+  h1 { margin: 0; font-size: 22px; line-height: 1; font-weight: 400; }
+  .sub { margin: 0; font: 500 15px/1 var(--sans); color: var(--ink-soft); letter-spacing: 0.01em; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
+
+  .stage { flex: none; text-align: center; padding: 18px 20px 14px; }
+  .center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .status {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 14px 5px 10px; border-radius: 999px;
+    background: var(--background); border: 1px solid var(--border);
+    font-size: 14px; font-weight: 500; color: var(--ink-soft);
+  }
+  .status svg { width: 18px; height: 18px; color: var(--accent); display: block; }
+  .clock {
+    margin: 4px 0 2px;
+    font: 400 clamp(3rem, min(18vw, 10vh), 5.5rem)/1 var(--serif);
+    letter-spacing: -0.04em; font-variant-numeric: tabular-nums lining-nums;
+  }
+  .hint { margin: 0; min-height: 1.45em; max-width: 34ch; color: var(--muted-foreground); }
+
+  .bar { display: flex; gap: 4px; margin: 16px 0 6px; }
+  .seg { height: 6px; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 10%, transparent); overflow: hidden; min-width: 6px; }
+  .seg i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; }
+  .seg.done i { width: 100%; opacity: 0.45; }
+  .progress {
+    display: flex; justify-content: space-between;
+    font: 12px var(--mono); color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+  }
+
+  .blocks { list-style: none; margin: 0; padding: 4px; flex: none; }
+  .blocks li {
+    display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 12px;
+    padding: clamp(4px, 0.9vh, 8px) 12px; border-radius: 12px; color: var(--ink-soft);
+  }
+  .blocks li svg { width: 20px; height: 20px; color: var(--muted-foreground); display: block; }
+  .blocks .len { font: 13px var(--mono); color: var(--muted-foreground); }
+  .blocks li.current { background: var(--background); color: var(--foreground); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+  .blocks li.current svg { color: var(--accent); }
+  .blocks li.done { opacity: 0.45; }
+
+  .controls { display: grid; gap: 8px; flex: none; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  button {
+    font: 500 15px var(--sans); cursor: pointer;
+    padding: clamp(9px, 1.4vh, 12px) 20px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--background); color: var(--foreground);
+    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+  button:hover { border-color: var(--muted-foreground); }
+  button:active { transform: scale(0.98); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary {
+    flex: 1; font-size: 16px; font-weight: 600;
+    background: var(--accent); color: var(--accent-foreground); border-color: var(--accent);
+  }
+  button.primary:hover { background: color-mix(in oklab, var(--accent) 88%, var(--foreground)); }
+  #stop { width: 100%; }
+  .note { margin: 0 4px; font-size: 12.5px; color: var(--muted-foreground); }
+  .note.accent { color: var(--accent); font-weight: 500; }
+
+  .log { flex: none; max-height: 40vh; display: flex; flex-direction: column; padding: 12px 16px; }
+  .logscroll { min-height: 0; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+  td { padding: 5px 0; border-bottom: 1px solid var(--border); color: var(--ink-soft); }
+  td:first-child, td:nth-child(2) { color: var(--muted-foreground); padding-right: 14px; white-space: nowrap; }
+  .log .row { margin-top: 10px; }
+
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🐒 ✨</h1>
+    <p class="sub">Session timer</p>
+  </header>
+
+  <section class="card stage">
+    <div class="center">
+      <div class="status"><span id="statusIcon"></span><span id="block">Ready</span></div>
+      <div class="clock" id="clock">13:46</div>
+      <p class="hint" id="hint">Start recording, then press Start.</p>
+    </div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="progress"><span id="elapsed">0:00</span><span id="total">13:46</span></div>
+  </section>
+
+  <ol class="card blocks" id="list"></ol>
+
+  <section class="card log" id="log" hidden>
+    <div class="logscroll"><table id="logTable"></table></div>
+    <div class="row">
+      <button id="download" type="button">Download log</button>
+      <button id="reset" type="button">Reset</button>
+    </div>
+  </section>
+
+  <section class="controls" id="setup">
+    <div class="row">
+      <button id="test" type="button">Test sound</button>
+      <button id="start" class="primary" type="button">Start</button>
+    </div>
+    <p class="note">Keep this window visible: browsers slow timers in hidden tabs.</p>
+    <p class="note accent" id="speedNote" hidden></p>
+  </section>
+
+  <section class="controls" id="running" hidden>
+    <button id="stop" type="button">Stop timer</button>
+  </section>
+</div>
+
+<script>
+// Meditation block: the audio itself, 46 s of instructions then 7 min of meditation.
+// The exact second play is tapped shows in the recording, where the eyes open.
+const INSTRUCTIONS = 46, MEDITATION = 7 * 60;
+const speed = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);
+const $ = id => document.getElementById(id);
+
+const ICON = {
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="eyes open"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  closed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="eyes closed"><path d="M2 10c2.5 3.5 6 5.5 10 5.5s7.5-2 10-5.5"/><path d="M5 13.5 3.5 16M9.5 15.3 9 18M14.5 15.3 15 18M19 13.5l1.5 2.5"/></svg>',
+  ready: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>',
+};
+
+function fmt(s) {
+  s = Math.max(0, Math.ceil(s));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function clockTime(d) {
+  return d.toLocaleTimeString('en-GB', { hour12: false });
+}
+
+const BLOCKS = [
+  { name: 'Rest',       eyes: 'open',   len: 60,         cue: null,                    hint: 'Eyes open, soft gaze.' },
+  { name: 'Rest',       eyes: 'closed', len: 120,        cue: 'Close your eyes.',      hint: 'Eyes closed. Just sit.',                     tag: 'close eyes' },
+  { name: 'Meditation', eyes: 'closed', len: INSTRUCTIONS + MEDITATION, label: fmt(INSTRUCTIONS) + ' + ' + fmt(MEDITATION), cue: 'Start the meditation.', hint: 'Open your eyes, tap play, close your eyes.', tag: 'start meditation' },
+  { name: 'Rest',       eyes: 'closed', len: 120,        cue: null,                    hint: 'Eyes closed. Just sit.' },
+  { name: 'Rest',       eyes: 'open',   len: 60,         cue: 'Open your eyes.',       hint: 'Eyes open, soft gaze.',                      tag: 'open eyes' },
+];
+const total = BLOCKS.reduce((a, b) => a + b.len, 0);
+
+let audio, timer, wakeLock;
+let t0 = 0, wall0 = null, current = -1, log = [];
+
+function setStatus(icon, text) {
+  $('statusIcon').innerHTML = ICON[icon];
+  $('block').textContent = text;
+}
+
+function render() {
+  $('list').innerHTML = BLOCKS.map((b, i) =>
+    `<li id="b${i}">${ICON[b.eyes]}<span>${b.name}</span><span class="len">${b.label || fmt(b.len)}</span></li>`).join('');
+  $('bar').innerHTML = BLOCKS.map((b, i) =>
+    `<div class="seg" id="s${i}" style="flex-grow:${b.len}"><i id="f${i}"></i></div>`).join('');
+  $('clock').textContent = fmt(total);
+  $('elapsed').textContent = '0:00';
+  $('total').textContent = fmt(total);
+}
+
+// Sound: a soft bell made in the page, then the spoken cue.
+function ensureAudio() {
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume();
+}
+function chime() {
+  const now = audio.currentTime;
+  [[528, 0.25], [1056, 0.08]].forEach(([freq, peak]) => {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 3);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(now); osc.stop(now + 3.1);
+  });
+}
+function say(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+function cue(text) {
+  chime();
+  setTimeout(() => say(text), 700);
+}
+
+function addLog(event) {
+  const now = new Date();
+  log.push({ onset: (now - wall0) / 1000, clock: clockTime(now), event });
+  $('logTable').innerHTML = log.map(r =>
+    `<tr><td>${fmt(Math.floor(r.onset))}</td><td>${r.clock}</td><td>${r.event}</td></tr>`).join('');
+}
+
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (current < 0) return;
+  if (document.visibilityState === 'visible') { keepAwake(); addLog('page visible'); }
+  else addLog('page hidden');
+});
+
+function start() {
+  ensureAudio();
+  keepAwake();
+  log = []; current = -1;
+  wall0 = new Date(); t0 = performance.now();
+  $('setup').hidden = true; $('running').hidden = false;
+  addLog('start');
+  tick();
+  timer = setInterval(tick, 200);
+}
+
+function tick() {
+  const elapsed = (performance.now() - t0) / 1000 * speed;
+  if (elapsed >= total) return finish();
+  let i = 0, edge = 0;
+  while (elapsed >= edge + BLOCKS[i].len) { edge += BLOCKS[i].len; i++; }
+  if (i !== current) {
+    if (current >= 0) { $('b' + current).className = 'done'; $('s' + current).className = 'seg done'; }
+    current = i;
+    const b = BLOCKS[i];
+    $('b' + i).className = 'current';
+    setStatus(b.eyes, b.name);
+    $('hint').textContent = b.hint;
+    if (b.cue) cue(b.cue);
+    if (b.tag) addLog(b.tag);
+  }
+  $('f' + i).style.width = ((elapsed - edge) / BLOCKS[i].len * 100) + '%';
+  $('clock').textContent = fmt(edge + BLOCKS[i].len - elapsed);
+  $('elapsed').textContent = fmt(Math.floor(elapsed));
+}
+
+// After the session, the log takes the place of the block list.
+function showLog() {
+  $('running').hidden = true;
+  $('list').hidden = true;
+  $('log').hidden = false;
+  wakeLock?.release().catch(() => {});
+}
+
+function finish() {
+  clearInterval(timer);
+  BLOCKS.forEach((b, i) => { $('s' + i).className = 'seg done'; });
+  current = -1;
+  cue('Stop the recording.');
+  addLog('stop recording');
+  setStatus('done', 'Done');
+  $('clock').textContent = '0:00';
+  $('elapsed').textContent = fmt(total);
+  $('hint').textContent = 'Stop the recording, then download the log.';
+  showLog();
+}
+
+function stop() {
+  if (!confirm('Stop the timer?')) return;
+  clearInterval(timer);
+  window.speechSynthesis?.cancel();
+  addLog('stopped early');
+  current = -1;
+  setStatus('ready', 'Stopped');
+  $('hint').textContent = 'Stop the recording, then download the log.';
+  showLog();
+}
+
+function reset() {
+  log = []; current = -1;
+  $('log').hidden = true; $('list').hidden = false; $('setup').hidden = false;
+  setStatus('ready', 'Ready');
+  $('hint').textContent = 'Start recording, then press Start.';
+  render();
+}
+
+function download() {
+  const p = n => String(n).padStart(2, '0');
+  const d = wall0;
+  const name = `session-timer-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.tsv`;
+  const rows = ['onset_s\tclock\tevent', ...log.map(r => `${r.onset.toFixed(3)}\t${r.clock}\t${r.event}`)];
+  const url = URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/tab-separated-values' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+$('test').addEventListener('click', () => { ensureAudio(); cue('Close your eyes.'); });
+$('start').addEventListener('click', start);
+$('stop').addEventListener('click', stop);
+$('reset').addEventListener('click', reset);
+$('download').addEventListener('click', download);
+if (speed > 1) { $('speedNote').hidden = false; $('speedNote').textContent = `Test mode: running ${speed}× faster.`; }
+setStatus('ready', 'Ready');
+render();
+</script>
+</body>
+</html>
