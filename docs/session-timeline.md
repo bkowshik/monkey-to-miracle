@@ -7,7 +7,7 @@ Each session is one continuous recording of five blocks: **1 – 2 – 7 – 2 �
 | Rest | 1 min | open | I press Record in Chords-Web ([setup](start-recording.md)) |
 | Rest | 2 min | closed | Cue: "Close your eyes" |
 | Meditation | 46 s of instructions, then 7 min | closed | Cue: "Start the meditation". I open my eyes, tap play and close them |
-| Rest | 2 min | closed | The meditation audio ends. No cue |
+| Rest | 2 min | closed | Cue: "End of meditation. Keep your eyes closed" |
 | Rest | 1 min | open | Cue: "Open your eyes" |
 
 After the last block, I stop the recording.
