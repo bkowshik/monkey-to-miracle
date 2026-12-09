@@ -1,0 +1,87 @@
+# Start a recording
+
+NPG Lite → [Chords-Web](https://chords.upsidedownlabs.tech/), Chrome on a MacBook.
+
+## Once
+
+### Flash the firmware
+
+1. Board on. USB-C into the Mac.
+2. Open [NPG Lite Flasher Web](https://upsidedownlabs.github.io/NPG-Lite-Flasher-Web/).
+3. **Connect Device** → `cu.usbmodem…` → **Connect**.
+4. **Chords BLE** → **Flash Firmware**.
+5. Wait for `Firmware flash complete`.
+6. Unplug USB. Board off, then on.
+
+Not found? Hold **BOOT**, tap **RESET**, release **BOOT**. Retry.
+
+### Allow Bluetooth
+
+System Settings → Privacy & Security → Bluetooth → **Google Chrome** on.
+
+## Every session
+
+### 1. Mac
+
+- Unplug the charger.
+- Bluetooth on.
+- Terminal: `caffeinate -d`.
+
+### 2. Electrodes
+
+1. Nuprep on each spot. Wipe with alcohol. Let dry.
+2. Gel electrodes on. Snap the wires:
+
+| Wire | Pin | Spot |
+|---|---|---|
+| Green | A0P | Forehead |
+| Orange | A0N | Left earlobe |
+| White | REF | Right earlobe |
+
+### 3. Connect
+
+1. USB out. Board on. LED red.
+2. Open [chords.upsidedownlabs.tech](https://chords.upsidedownlabs.tech/) → **Visualize Now**.
+3. **BLE** → **NPG-Lite-3CH:XX:XX** → **Pair**. LED blue.
+
+### 4. Set up
+
+1. Gear → turn off **CH2** and **CH3**.
+2. **Filter** → top row → **brain** and **50Hz**. Both green.
+
+Filters are saved into the file. Keep them the same every session.
+
+### 5. Check (30 s)
+
+- Blink: a dip on CH1.
+- Eyes closed: maybe a ~10 Hz ripple.
+- Flat or drifting: press the electrodes, check the snaps.
+
+### 6. Record
+
+1. Sit in posture. Click the **red circle**.
+2. Run the [session](session-timeline.md).
+3. Click it again to stop.
+
+### 7. Save
+
+1. **Files** (archive icon) → **Download**. Before you disconnect.
+2. **Disconnect**. Board off.
+3. Ctrl-C in Terminal. Charger back in.
+
+## The file
+
+- Columns: `Counter`, `Channel1`. 500 rows per second, about 413,000 per session.
+- `Counter` goes up by 1 and wraps at 255. A jump means dropped samples.
+
+## Fixes
+
+| Problem | Fix |
+|---|---|
+| No NPG in the popup | Board on? Chrome allowed Bluetooth? Power-cycle the board. |
+| No popup | `chrome://flags` → **Experimental Web Platform features** on. Relaunch. |
+| Drops mid-recording | Move the Mac closer. Reconnect. Record again. |
+| 50 Hz hum | Charger and USB out? Electrodes pressed firm? |
+| Red battery `!` stays | Click it. **Old Firmware Detected** → flash again. |
+
+Sources: [Chords-Web docs](https://docs.upsidedownlabs.tech/software/chords/chords-web/index.html), [Chords-Web code](https://github.com/upsidedownlabs/Chords-Web), [NPG Lite](https://docs.upsidedownlabs.tech/hardware/bioamp/neuro-play-ground-lite/index.html), [firmware](https://github.com/upsidedownlabs/chords-arduino-firmware), [skin prep](https://docs.upsidedownlabs.tech/guides/usage-guides/skin-preparation/index.html).
