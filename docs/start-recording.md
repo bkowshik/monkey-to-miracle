@@ -32,13 +32,13 @@ System Settings → Privacy & Security → Bluetooth → turn on **Google Chrome
 1. Rub a little Nuprep gel on each site in small circles. Wipe with an alcohol swab. Let it dry.
 2. Stick on the gel electrodes. Snap on the cables:
 
-| Cable | Goes on |
-|---|---|
-| A0P (Channel 1 +) | The recording site |
-| A0N (Channel 1 −) | Bony part behind one earlobe |
-| REF | Bony part behind the other earlobe |
+| Wire | Pin | Goes on |
+|---|---|---|
+| Green | A0P (Channel 1 +) | Forehead |
+| Orange | A0N (Channel 1 −) | Bony part behind one earlobe |
+| White | REF | Bony part behind the other earlobe |
 
-Recording site: **Fp1** (forehead, above the left eye) is easy, with no hair. **O1** (back of the head, left of centre) shows eyes-closed alpha best, but needs a BioAmp band or paste through hair. Pick one and use it every session.
+Use the same spots every session.
 
 ### 3. Switch on the board
 
