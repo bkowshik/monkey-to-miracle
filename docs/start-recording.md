@@ -54,15 +54,18 @@ Use the same spots every session.
 
 ### 5. Set channels and filters
 
-1. **Settings** (gear icon): check that **Channels Count** is 3. Only selected channels are saved.
-2. **Filter**: in the top row (all channels), click the **brain** icon (45 Hz low-pass) and **50Hz** (notch).
+Only CH1 is wired. CH2 and CH3 are flat.
+
+1. **Settings** (gear icon): click **CH2** and **CH3** to turn them off. **Channels Count** reads 1.
+2. **Filter**: in the **CH1** row, click the **brain** icon and **50Hz**. Both turn green.
+   - Brain: 45 Hz low-pass. Keeps the EEG bands, cuts muscle noise above.
+   - 50Hz: notch. Cuts mains hum. Use **60Hz** in the US.
 
 Filters are written into the CSV, and a 1 Hz high-pass is always on. Use the same filters every session. They cannot be changed while recording.
 
 ### 6. Check the signal (30 s)
 
 - Blink: a sharp dip on CH1, one per blink.
-- CH2 and CH3 stay flat. Nothing is plugged into them.
 - Clench the jaw: bursts of fast noise.
 - Close the eyes for 10 s: a ~10 Hz ripple may appear (alpha).
 - Flat or drifting trace: press the electrodes down and check the snaps.
@@ -82,7 +85,7 @@ Filters are written into the CSV, and a 1 Hz high-pass is always on. Use the sam
 
 ## The file
 
-- Columns: `Counter`, `Channel1`, `Channel2`, `Channel3`.
+- Columns: `Counter`, `Channel1`. The channels on in **Settings** when you download are the ones written.
 - 500 samples per second. A 13:46 session is about 413,000 rows.
 - `Counter` goes up by 1 per row and wraps from 255 to 0. A jump means dropped samples.
 - Values are filtered ADC counts (12-bit), not microvolts.
