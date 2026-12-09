@@ -35,8 +35,8 @@ System Settings → Privacy & Security → Bluetooth → turn on **Google Chrome
 | Wire | Pin | Goes on |
 |---|---|---|
 | Green | A0P (Channel 1 +) | Forehead |
-| Orange | A0N (Channel 1 −) | Right earlobe |
-| White | REF | Left earlobe |
+| Orange | A0N (Channel 1 −) | Left earlobe |
+| White | REF | Right earlobe |
 
 Use the same spots every session.
 
