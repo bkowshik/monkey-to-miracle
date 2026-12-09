@@ -13,7 +13,7 @@
     --background: #faf9f5; --foreground: #141413; --ink-soft: #30302e;
     --accent: #5b4fc9; --accent-foreground: #ffffff;
     --muted-foreground: #6b6a63;
-    --surface: #f4f2ea; --border: #e5e2d7; --grid-line: #14141317;
+    --surface: #f4f2ea; --border: #e5e2d7;
     --serif: "Source Serif 4", Georgia, serif;
     --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: "Google Sans Code", ui-monospace, "SF Mono", Menlo, monospace;
@@ -26,7 +26,7 @@
       --background: #1b1a18; --foreground: #eeede7; --ink-soft: #cfcdc4;
       --accent: #b4a9ff; --accent-foreground: #17142e;
       --muted-foreground: #a3a197;
-      --surface: #22211f; --border: #353430; --grid-line: #eeede712;
+      --surface: #22211f; --border: #353430;
       color-scheme: dark;
     }
   }
@@ -38,15 +38,6 @@
     background: var(--background); color: var(--foreground);
     font: 15px/1.45 var(--sans);
     -webkit-font-smoothing: antialiased;
-  }
-  body::before {
-    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background-image:
-      linear-gradient(var(--grid-line) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 40px 40px;
-    -webkit-mask-image: radial-gradient(ellipse 90% 50% at 50% 0%, #000 30%, transparent 75%);
-            mask-image: radial-gradient(ellipse 90% 50% at 50% 0%, #000 30%, transparent 75%);
   }
   ::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); }
 
