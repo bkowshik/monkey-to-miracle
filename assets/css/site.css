@@ -48,68 +48,13 @@ body {
 
 a { color: inherit; }
 
-/* Header and footer */
-
-.bar {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 0 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
-}
-
-.site-header .bar {
-  padding-top: 1.5rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.site-title {
-  font-family: var(--serif);
-  font-size: 1.5rem;
-  line-height: 1;
-  text-decoration: none;
-}
-
-.site-header nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
-
-.site-header nav a,
-.site-footer a {
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 0.15s;
-}
-
-.site-header nav a:hover,
-.site-footer a:hover,
-.site-title:hover { color: var(--accent); }
-
-.site-header nav a[aria-current="page"] {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
-}
-
-.site-footer { margin-top: auto; }
-
-.site-footer .bar {
-  padding-top: 1.25rem;
-  padding-bottom: 1.25rem;
-  border-top: 1px solid var(--border);
-  font-size: 0.875rem;
-  color: var(--muted-foreground);
-}
-
 /* Prose */
 
 .prose {
   width: 100%;
   max-width: calc(65ch + 2rem);
   margin: 0 auto;
-  padding: 2.5rem 1rem 4rem;
+  padding: 4.5rem 1rem 5rem;
   font-family: var(--serif);
   font-size: 1.125rem;
   line-height: 1.7;
@@ -117,6 +62,17 @@ a { color: inherit; }
 }
 
 .prose > :first-child { margin-top: 0; }
+
+.home-link {
+  display: inline-block;
+  margin-bottom: 2rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+
+.home-link:hover { transform: rotate(-6deg); }
 
 .prose h1, .prose h2, .prose h3, .prose h4 {
   font-family: var(--serif);
@@ -237,9 +193,7 @@ a { color: inherit; }
 .home .prose hr + p { color: var(--muted-foreground); }
 
 @media (max-width: 40rem) {
-  .site-header .bar { padding-top: 1.1rem; padding-bottom: 1.1rem; }
-  .site-header nav { gap: 0.25rem 1rem; font-size: 0.95rem; }
-  .prose { font-size: 1.0625rem; padding-top: 2rem; }
+  .prose { font-size: 1.0625rem; padding-top: 2.5rem; }
   .prose h1 { font-size: 2.1rem; }
   .home .prose h1 { font-size: 2.8rem; }
   .home .prose h1 + blockquote { font-size: 1.35rem; }
