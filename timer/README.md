@@ -1,8 +1,8 @@
-# Session timer
+# Timer
 
 > Speaks each cue of a session, so I can keep my eyes closed.
 
-<img src="screenshot.png" alt="The session timer in light mode, 5:16 left in the meditation block" width="460">
+<img src="screenshot.png" alt="The timer in light mode, 5:16 left in the meditation block" width="460">
 
 One HTML page, nothing to install. It runs the 13:46 session from the [session timeline](../docs/session-timeline.md): five blocks of 1 – 2 – 7:46 – 2 – 1 minutes. At each cue it rings a soft bell and speaks: "Close your eyes", "Start the meditation", "End of meditation. Keep your eyes closed", "Open your eyes" and, at the end, "Stop the recording".
 
@@ -15,7 +15,7 @@ One HTML page, nothing to install. It runs the 13:46 session from the [session t
 
 ## Log
 
-A tab-separated file, `session-timer-YYYYMMDD-HHMMSS.tsv`, with one row per event:
+A tab-separated file, `timer-YYYYMMDD-HHMMSS.tsv`, with one row per event:
 
 | Column | What it holds |
 |---|---|
