@@ -47,19 +47,25 @@
   }
   ::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); }
 
-  /* One column, exactly one screen tall. */
+  /* One column, exactly one screen tall. The space above and below the title
+     matches the home page: 4.5rem over it and 2rem under it (2.5rem and 1.5rem
+     on narrow screens). */
   .app {
     height: 100dvh; max-width: 520px; margin: 0 auto;
-    padding: clamp(12px, 2.5vh, 28px) 16px;
+    padding: 4.5rem 16px clamp(12px, 2.5vh, 28px);
     display: flex; flex-direction: column; gap: var(--gap);
   }
 
   /* The title is set like the home page's: same face, weight and sizes. */
-  header { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 0 4px; margin-bottom: calc(2rem - var(--gap)); }
   h1 { margin: 0; font: 600 3.5rem/1.1 var(--serif); letter-spacing: -0.015em; }
   h1 a { text-decoration: none; display: inline-block; transition: transform 0.15s; }
   h1 a:hover { transform: rotate(-6deg); }
-  @media (max-width: 40rem) { h1 { font-size: 2.8rem; } }
+  @media (max-width: 40rem) {
+    .app { padding-top: 2.5rem; }
+    header { margin-bottom: calc(1.5rem - var(--gap)); }
+    h1 { font-size: 2.8rem; }
+  }
 
   .theme {
     margin-left: auto; display: flex; gap: 2px; padding: 3px;
@@ -111,6 +117,8 @@
   .blocks li.current { background: var(--background); color: var(--foreground); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
   .blocks li.current svg { color: var(--accent); }
   .blocks li.done { opacity: 0.45; }
+  /* Short screens: the title's space above comes out of the block rows. */
+  @media (max-height: 640px) { .blocks li { padding-block: 3px; } }
 
   .controls { display: grid; gap: 8px; flex: none; }
   .row { display: flex; gap: 10px; align-items: center; }

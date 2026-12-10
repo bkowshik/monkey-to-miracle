@@ -181,8 +181,54 @@ a { color: inherit; }
 
 .home .prose hr + p { color: var(--muted-foreground); }
 
+/* Home: the paragraph right under the title links to the other pages.
+   The title's own margin keeps the gap above it the same as on every page. */
+
+.home .prose h1 + p {
+  margin: 0 0 2.5rem;
+  font-family: var(--sans);
+  font-size: 1.05rem;
+  color: var(--muted-foreground);
+}
+
+/* Pages titled like the timer: the emojis link home, then the page's name.
+   Same size and gaps as the home title, so every page opens the same way. */
+
+.prose h1.emoji-title { font-size: 3.5rem; margin-bottom: 2rem; }
+
+.prose .emoji-title a {
+  display: inline-block;
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+
+.prose .emoji-title a:hover { transform: rotate(-6deg); }
+
+/* Stats: one big number, its label underneath */
+
+.prose .stat-value {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 6rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--foreground);
+}
+
+.prose .stat-label {
+  margin: 0.75rem 0 0;
+  font-family: var(--sans);
+  font-size: 1rem;
+  color: var(--muted-foreground);
+}
+
 @media (max-width: 40rem) {
   .prose { font-size: 1.0625rem; padding-top: 2.5rem; }
   .prose h1 { font-size: 2.1rem; }
   .home .prose h1 { font-size: 2.8rem; margin-bottom: 1.5rem; }
+  .home .prose h1 + p { margin-bottom: 2rem; }
+  .prose h1.emoji-title { font-size: 2.8rem; margin-bottom: 1.5rem; }
+  .prose .stat-value { font-size: 4.5rem; }
 }
