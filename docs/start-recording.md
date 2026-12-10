@@ -38,6 +38,8 @@ System Settings → Privacy & Security → Bluetooth → **Google Chrome** on.
 | Orange | A0N | Left earlobe |
 | White | REF | Right earlobe |
 
+![Top view of the head, nose up: green on Fpz mid-forehead, orange on the left earlobe (A1), white on the right earlobe (A2)](electrodes.svg)
+
 ### 3. Connect
 
 1. USB out. Board on. LED red.
