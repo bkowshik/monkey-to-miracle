@@ -168,9 +168,9 @@ a { color: inherit; }
 .prose th { color: var(--foreground); font-weight: 600; border-bottom-color: var(--muted-foreground); }
 .prose tr:last-child td { border-bottom: 0; }
 
-/* Home: the README's title is the hero */
+/* Home: the README's emoji title is the hero */
 
-.home .prose h1 { font-size: 3rem; margin-bottom: 2rem; text-wrap: balance; }
+.home .prose h1 { font-size: 3.5rem; margin-bottom: 2rem; }
 
 .home .prose h2 {
   font-size: 1.3rem;
@@ -184,5 +184,5 @@ a { color: inherit; }
 @media (max-width: 40rem) {
   .prose { font-size: 1.0625rem; padding-top: 2.5rem; }
   .prose h1 { font-size: 2.1rem; }
-  .home .prose h1 { font-size: 2.4rem; margin-bottom: 1.5rem; }
+  .home .prose h1 { font-size: 2.8rem; margin-bottom: 1.5rem; }
 }
