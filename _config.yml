@@ -1,0 +1,6 @@
+title: Monkey to Miracle
+description: My EEG before, during and after a seven-minute meditation.
+
+exclude:
+  - CLAUDE.md
+  - .claude
