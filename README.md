@@ -1,17 +1,15 @@
-# 🐒 ✨
+# 🐒 Monkey to Miracle ✨
 
-> My EEG before, during and after a seven-minute meditation.
+I meditated long before I worked with EEG, and felt what it did for me before I could measure anything. Now that I work on brain-computer interfaces, I am putting the two together: I sit for a seven-minute meditation, an EEG board records before, during and after, and I keep the recordings.
 
-I meditated long before I worked with EEG, and felt what it did for me before I could measure anything. Now that I work on brain-computer interfaces, I am putting the two together: I sit, an EEG board records, and I keep the recordings.
+**Monkey to Miracle** is the direction a sitting is meant to take. *Monkey mind* is an old name for the restless mind, the one that swings from thought to thought like a monkey between branches. [Miracle of Mind](https://isha.sadhguru.org/global/en/miracle-of-mind), the app I meditate with, has a phrase for the practice: *from monkey mind to miracle mind*. The same mind, once it stops running on its own, is the miracle.
 
 ## What this is
 
 - **A practice.** The seven-minute guided meditation in [Miracle of Mind](https://isha.sadhguru.org/global/en/miracle-of-mind), the free app from Sadhguru and Isha Foundation.
-- **A small dataset.** Each session is recorded on a [Neuro PlayGround (NPG) Lite](https://docs.upsidedownlabs.tech/hardware/bioamp/neuro-play-ground-lite/index.html), a three-channel wireless board from Upside Down Labs.
-- **Tooling.** A [timer](timer/) speaks each cue, so I can keep my eyes closed. I use open-source tools where they exist and build new ones where they don't.
-- **An open notebook.** The recordings, the code that reads them and whatever I find go here.
-
-The name follows the app's phrase: from monkey mind to miracle mind.
+- **A small dataset.** Each session is recorded on a [Neuro PlayGround (NPG) Lite](https://docs.upsidedownlabs.tech/hardware/bioamp/neuro-play-ground-lite/index.html), a three-channel wireless board from [Upside Down Labs](https://upsidedownlabs.tech/).
+- **A timer.** [One web page](timer/) that speaks each cue of a session, so I can keep my eyes closed.
+- **An analysis.** The code that reads the recordings, and whatever I find.
 
 ## Why
 
