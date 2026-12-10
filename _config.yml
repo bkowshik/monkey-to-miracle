@@ -1,0 +1,17 @@
+title: Monkey to Miracle
+description: My EEG before, during and after a seven-minute meditation.
+author: Bhargav Kowshik
+
+nav:
+  - title: Timeline
+    url: /docs/session-timeline.html
+  - title: Recording
+    url: /docs/start-recording.html
+  - title: Preprocessing
+    url: /docs/preprocessing.html
+  - title: Timer
+    url: /session-timer/
+
+exclude:
+  - CLAUDE.md
+  - .claude
