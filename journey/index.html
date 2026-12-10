@@ -1,0 +1,85 @@
+---
+layout: default
+title: Journey
+emoji_title: true
+description: What the recordings show so far, session by session.
+---
+
+<h1 class="emoji-title"><a href="{{ '/' | relative_url }}" aria-label="Home">🐒 ✨</a> <span class="name">Journey</span></h1>
+
+<div class="stat">
+  <p class="stat-value">{{ site.data.journey.sessions }}</p>
+  <p class="stat-label">Sessions recorded</p>
+</div>
+
+<p class="viz-intro">Every session is one recording: eyes open, eyes closed, the seven-minute meditation, eyes closed, eyes open (<a href="{{ '/docs/session-timeline' | relative_url }}">timeline</a>). Before reading anything into the meditation, each recording has to pass three checks. Each check tests the board, the electrodes or the timing in a different way.</p>
+
+<div class="viz" id="journey" hidden>
+
+  <h2>Can each session be trusted?</h2>
+  <div class="viz-table-wrap"><table class="viz-status" id="status-table">
+    <thead><tr><th>Session</th><th>1 · Alpha reacts</th><th>2 · Baseline repeats</th><th>3 · Timing holds</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+
+  <h2>Alpha through the session</h2>
+  <p>Alpha (8–12 Hz) as a share of all 1–40 Hz power. It should sit high whenever the eyes are closed and drop when they open. Each line is one day, darker for more recent days.</p>
+  <div class="viz-controls">
+    <div class="viz-toggle" role="group" aria-label="Line up sessions on">
+      <span class="viz-toggle-label">Line up on</span>
+      <button type="button" data-align="eyes" aria-pressed="true">Eyes closing</button>
+      <button type="button" data-align="record" aria-pressed="false">Record</button>
+    </div>
+  </div>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-legend" id="day-legend" aria-label="Sessions"></div>
+    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share over each session, one line per day"></div>
+    <figcaption>Shaded: eyes open, per the timer. 4 s windows, 15 s running median. Blinks pull the eyes-open stretches down.</figcaption>
+  </figure>
+
+  <h2>1 · Alpha rises when the eyes close</h2>
+  <p>Alpha power with eyes closed, divided by alpha power with eyes open: once at the start, once at the end. If both are above 2×, the electrode was picking up brain rhythm for the whole session. It is a ratio, so the board's unknown gain cancels out.</p>
+  <figure class="viz-figure">
+    <div class="viz-legend" id="react-legend"></div>
+    <div class="viz-chart" id="chart-react" role="img" aria-label="Eyes-closed over eyes-open alpha power per day, before and after the meditation"></div>
+  </figure>
+
+  <h2>2 · The eyes-closed rest looks the same each day</h2>
+  <p>A person's alpha frequency barely moves from day to day. If it jumps, the electrode spot or the settings changed. If it holds, the days can be compared. The spectrum of the eyes-closed rest before the meditation:</p>
+  <figure class="viz-figure">
+    <div class="viz-chart" id="chart-spectrum" role="img" aria-label="Spectrum of the eyes-closed rest, one line per day"></div>
+    <figcaption>Share of 1–40 Hz power in each 0.25 Hz bin. Shaded: 8–12 Hz.</figcaption>
+  </figure>
+  <figure class="viz-figure">
+    <div class="viz-chart" id="chart-centre" role="img" aria-label="Alpha centre frequency of the eyes-closed rest per day"></div>
+    <figcaption>Alpha centre: the power-weighted mean frequency in 7–13 Hz. Band: median of all sessions ± 0.5 Hz.</figcaption>
+  </figure>
+
+  <h2>3 · The blocks land where the timer says</h2>
+  <p>From the moment alpha shows my eyes closing to the moment it shows them opening at the end should take the timer's 706 s. The gap in each bar is where I opened my eyes to tap play. Blinks give a second, independent reading: many per minute with eyes open, almost none with them closed.</p>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-chart" id="chart-timing" role="img" aria-label="Eyes-closed span per day against the timer's cues"></div>
+    <figcaption>Left: eyes closed, as alpha shows it, lined up on the eyes closing. Right: how far the final eyes opening landed from the timer's “Open your eyes” cue; shaded ± 5 s.</figcaption>
+  </figure>
+
+  <details class="viz-details">
+    <summary>Every number, as a table</summary>
+    <div class="viz-table-wrap"><table id="block-table">
+      <thead><tr><th>Session</th><th>Block</th><th>From</th><th>To</th><th>Alpha share</th><th>Alpha centre</th><th>Blinks / min</th><th>Rejected</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </details>
+
+  <h2>Where the checks come from</h2>
+  <ul class="viz-notes">
+    <li>Alpha drops from eyes closed to eyes open in resting EEG: <a href="https://doi.org/10.1016/j.clinph.2007.07.028">Barry et al., 2007</a>. The 2× pass line is my own starting point, to be tuned as sessions add up.</li>
+    <li>Individual alpha frequency is a stable trait, with high test-retest stability: <a href="https://doi.org/10.1111/psyp.12043">Grandy et al., 2013</a>. Eyes-closed peak frequency at the forehead is reproducible and agrees with other regions: <a href="https://doi.org/10.1177/1550059420914832">Choi et al., 2020</a>.</li>
+    <li>Blinks are counted as large slow swings on the forehead electrode. The eyes-open over eyes-closed ratio means more than the raw count.</li>
+    <li>Computed by <a href="https://github.com/bkowshik/monkey-to-miracle/blob/main/scripts/journey.py"><code>scripts/journey.py</code></a> from the raw recordings, which stay off this site. Updated {{ site.data.journey.updated }}.</li>
+  </ul>
+</div>
+
+<noscript><p>The charts on this page need JavaScript.</p></noscript>
+
+<script type="application/json" id="journey-data">{{ site.data.journey | jsonify }}</script>
+<script src="{{ '/assets/js/journey.js' | relative_url }}" defer></script>

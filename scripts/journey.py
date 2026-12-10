@@ -1,15 +1,238 @@
-"""Count the recorded sessions and write the numbers the Journey page shows.
+"""Summarise every recording into the numbers and curves the Journey page draws.
 
-    python3 scripts/journey.py
+    python scripts/journey.py
 
-Each session is one Chords-Web CSV in data/raw/, named by its date. The raw
-data stays out of git, so run this after adding a recording and commit
-_data/journey.json.
+Each session is one recording, a CSV in data/raw/ named by its date. The raw
+data stays out of git; this script reads it and writes a small summary,
+_data/journey.json, which Jekyll inlines into the Journey page. Run it after
+adding a recording and commit _data/journey.json.
+
+Per session it keeps:
+
+- alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, in 4 s
+  windows, a 15 s running median kept every 5 s;
+- the eye edges found from that alpha, and the blocks cut from them;
+- three checks that the recording can be trusted:
+  1. alpha reacts to the eyes: eyes-closed over eyes-open alpha power, before
+     and after the meditation;
+  2. the eyes-closed baseline repeats: alpha centre frequency, alpha share and
+     the spectrum of the eyes-closed rest before the meditation;
+  3. the blocks match the timer: time from eyes closing to the final eyes
+     opening against the timer's 706 s, and blinks per minute in each block.
+
+The edge and block rules follow notebooks/02_compare_sessions.ipynb.
 """
 
 import argparse
 import json
+from datetime import date
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy import signal
+
+FS = 500.0
+COUNTS_PER_UNIT = 2048  # recording scale: value = counts * 2 / 2**12
+WIN_S = 4  # spectrogram window (s); 0.25 Hz resolution
+STEP_S = 1  # spectrogram step (s)
+KEEP_EVERY_S = 5  # alpha curve resolution written to the page
+CURVE_MEDIAN_S = 15  # the page's alpha curve is a running median over this many seconds
+ALPHA_EYES_CLOSED = 0.20  # alpha share above this = eyes closed
+BAD_PTP = 400  # a window swinging more than this (ADC counts) is a blink or movement
+MARGIN_S = 5  # seconds trimmed after an edge, to skip the transition
+
+# The timer's cues, in seconds from its start (docs/session-timeline.md).
+CUES = [
+    (0, "Record"),
+    (60, "Close your eyes"),
+    (180, "Start the meditation"),
+    (646, "End of meditation"),
+    (766, "Open your eyes"),
+]
+CLOSE_CUE_S, OPEN_CUE_S = 60, 766
+INSTRUCTIONS_S = 46
+AUDIO_S = INSTRUCTIONS_S + 7 * 60
+TIMER_END_CUE_S = 646
+
+THRESHOLDS = {
+    "reactivity_min": 2.0,  # eyes-closed alpha at least this many times eyes-open
+    "centre_band_hz": 0.5,  # alpha centre within this of the median of all sessions
+    "timing_s": 5,  # eyes closed for 706 s, give or take this
+    "blink_ratio_min": 3.0,  # eyes-open blink rate at least this many times eyes-closed
+}
+
+SPECTRUM_HZ = [i / WIN_S for i in range(1 * WIN_S, 30 * WIN_S + 1)]  # 1-30 Hz, 0.25 Hz bins
+
+BLOCK_ORDER = ["open/pre", "closed/pre", "instructions", "meditation", "closed/post", "open/post"]
+BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
+
+
+def first_run(t, cond, start, stop, min_len):
+    """Start of the first stretch of min_len windows in [start, stop) where cond holds."""
+    run = 0
+    for i, (ti, c) in enumerate(zip(t, cond)):
+        if not (start <= ti < stop):
+            run = 0
+            continue
+        run = run + 1 if c else 0
+        if run >= min_len:
+            return float(t[i - min_len + 1])
+    return None
+
+
+def r(x, nd=3):
+    """Round for JSON; NaN and None become null."""
+    if x is None or not np.isfinite(x):
+        return None
+    return round(float(x), nd) if nd else int(round(float(x)))
+
+
+def blink_times(x):
+    """Times (s) of large slow deflections: blinks, on a forehead electrode."""
+    b, a = signal.butter(2, [0.5, 6], btype="band", fs=FS)
+    y = signal.filtfilt(b, a, x)
+    mad = 1.4826 * np.median(np.abs(y - np.median(y)))
+    peaks, _ = signal.find_peaks(np.abs(y), height=5 * mad, distance=int(0.3 * FS))
+    return peaks / FS
+
+
+def summarise(path: Path) -> dict:
+    df = pd.read_csv(path)
+    x = df["Channel1"].to_numpy() * COUNTS_PER_UNIT
+    duration = len(x) / FS
+    steps = np.diff(df["Counter"].to_numpy()) % 256
+    samples_lost = int((steps - 1).sum())
+
+    nper = int(WIN_S * FS)
+    f, t, S = signal.spectrogram(x, fs=FS, nperseg=nper, noverlap=nper - int(STEP_S * FS), window="hann")
+    t = t - WIN_S / 2  # label each window by its start
+    starts = (t * FS).astype(int)
+    bad = np.array([np.ptp(x[s:s + nper]) for s in starts]) > BAD_PTP
+
+    def power(lo, hi):
+        return S[(f >= lo) & (f < hi)].sum(0)
+
+    alpha = power(8, 12) / power(1, 40)
+    alpha_smooth = pd.Series(alpha).rolling(5, center=True, min_periods=1).median().to_numpy()
+
+    # Eye edges, from alpha.
+    hi = alpha_smooth > ALPHA_EYES_CLOSED
+    e = {"close": first_run(t, hi, 20, 150, 10)}
+    e["play_open"] = first_run(t, ~hi, e["close"] + 60, 300, 5) if e["close"] is not None else None
+    e["reclose"] = first_run(t, hi, e["play_open"], 330, 10) if e["play_open"] is not None else None
+    e["final_open"] = first_run(t, ~hi, OPEN_CUE_S - 20, t[-1], 5)
+    found = all(v is not None for v in e.values())
+
+    blocks = {}
+    if found:
+        post_start = max(e["reclose"] + AUDIO_S, TIMER_END_CUE_S) + MARGIN_S
+        blocks = {
+            "open/pre": (2, e["close"]),
+            "closed/pre": (e["close"] + MARGIN_S, e["play_open"]),
+            "instructions": (e["reclose"], e["reclose"] + INSTRUCTIONS_S),
+            "meditation": (e["reclose"] + INSTRUCTIONS_S, e["play_open"] + AUDIO_S),
+            "closed/post": (post_start, e["final_open"]),
+            "open/post": (e["final_open"] + MARGIN_S, duration - WIN_S),
+        }
+
+    # Per-block numbers. Band shares and frequencies come from clean windows only.
+    blinks = blink_times(x)
+    spectrum = None
+    block_rows = []
+    for name in BLOCK_ORDER:
+        if name not in blocks:
+            continue
+        a, z = blocks[name]
+        m = (t >= a) & (t + WIN_S <= z)
+        good = m & ~bad
+        row = {
+            "name": name,
+            "start": r(a, 1),
+            "end": r(z, 1),
+            "rejected": r(1 - good.sum() / max(m.sum(), 1)),
+            "blinks_per_min": r(((blinks >= a) & (blinks < z)).sum() / ((z - a) / 60), 1),
+            # Median over all windows, blinks included: the eyes-open blocks have too few clean ones.
+            "alpha_power": r(np.median(power(8, 12)[m]), 1) if m.any() else None,
+        }
+        if good.sum() >= 5:
+            p = S[:, good].mean(axis=1)
+            total = p[(f >= 1) & (f < 40)].sum()
+            for band, (lo, hi_) in BANDS.items():
+                row[band] = r(p[(f >= lo) & (f < hi_)].sum() / total, 4)
+            am = (f >= 7) & (f <= 13)
+            row["alpha_centre_hz"] = r((f[am] * p[am]).sum() / p[am].sum(), 2)
+            row["alpha_peak_hz"] = r(f[am][np.argmax(p[am])], 2)
+            if name == "closed/pre":
+                keep = (f >= 1) & (f <= 30)
+                spectrum = [r(v * 100, 3) for v in (p / total)[keep]]
+        block_rows.append(row)
+    by_name = {b["name"]: b for b in block_rows}
+
+    # Check 1: alpha reacts to the eyes.
+    def ratio(closed, opened):
+        c, o = by_name.get(closed, {}).get("alpha_power"), by_name.get(opened, {}).get("alpha_power")
+        return r(c / o, 2) if c and o else None
+
+    reactivity = {"pre": ratio("closed/pre", "open/pre"), "post": ratio("closed/post", "open/post")}
+
+    # Check 3: blocks match the timer.
+    span = e["final_open"] - e["close"] if found else None
+    timing = {
+        "closed_span_s": r(span, 0),
+        "expected_span_s": OPEN_CUE_S - CLOSE_CUE_S,
+        "drift_s": r(span - (OPEN_CUE_S - CLOSE_CUE_S), 0) if span is not None else None,
+        **{f"blinks_{k.replace('/', '_')}": by_name.get(k, {}).get("blinks_per_min")
+           for k in ("open/pre", "closed/pre", "closed/post", "open/post")},
+    }
+
+    curve = pd.Series(alpha).rolling(CURVE_MEDIAN_S // STEP_S, center=True, min_periods=1).median().to_numpy()
+    keep = np.arange(0, len(t), KEEP_EVERY_S // STEP_S)
+    return {
+        "date": path.stem,
+        "duration_s": r(duration, 1),
+        "samples_lost": samples_lost,
+        "edges": {k: r(v, 0) for k, v in e.items()},
+        # Shift that lines this session up with the timer: its eyes closed at the "Close your eyes" cue.
+        "offset_s": r(e["close"] - CLOSE_CUE_S, 0) if e["close"] is not None else 0,
+        "blocks": block_rows,
+        "alpha": {"t0": r(t[0], 1), "step_s": KEEP_EVERY_S, "share": [r(v) for v in curve[keep]]},
+        # Eyes-closed rest before the meditation: % of 1-40 Hz power in each bin of SPECTRUM_HZ.
+        "spectrum": spectrum,
+        "checks": {"reactivity": reactivity, "timing": timing},
+    }
+
+
+def grade(sessions: list[dict]) -> None:
+    """Pass or flag each check, in place. Check 2 compares each session with the median of all."""
+    T = THRESHOLDS
+    base = {s["date"]: next((b for b in s["blocks"] if b["name"] == "closed/pre"), {}) for s in sessions}
+    centres = [b["alpha_centre_hz"] for b in base.values() if b.get("alpha_centre_hz") is not None]
+    median_centre = float(np.median(centres)) if centres else None
+    for s in sessions:
+        c = s["checks"]
+        rx = [v for v in c["reactivity"].values() if v is not None]
+        c["reactivity"]["ok"] = len(rx) == 2 and min(rx) >= T["reactivity_min"]
+
+        b = base[s["date"]]
+        centre = b.get("alpha_centre_hz")
+        c["baseline"] = {
+            "alpha_centre_hz": centre,
+            "alpha_share": b.get("alpha"),
+            "median_centre_hz": r(median_centre, 2),
+            "ok": centre is not None and abs(centre - median_centre) <= T["centre_band_hz"],
+        }
+
+        tm = c["timing"]
+        closed = max(tm["blinks_closed_pre"] or 0, tm["blinks_closed_post"] or 0, 0.5)
+        opened = [v for v in (tm["blinks_open_pre"], tm["blinks_open_post"]) if v is not None]
+        tm["blink_ratio"] = r(min(opened) / closed, 1) if opened else None
+        tm["ok"] = (
+            tm["drift_s"] is not None
+            and abs(tm["drift_s"]) <= T["timing_s"]
+            and tm["blink_ratio"] is not None
+            and tm["blink_ratio"] >= T["blink_ratio_min"]
+        )
 
 
 def main() -> None:
@@ -18,11 +241,31 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("_data/journey.json"))
     args = parser.parse_args()
 
-    sessions = sorted(p.stem for p in args.raw.glob("*.csv"))
-    data = {"sessions": len(sessions)}
+    paths = sorted(args.raw.glob("*.csv"))
+    sessions = [summarise(p) for p in paths]
+    grade(sessions)
+
+    data = {
+        "updated": date.today().isoformat(),
+        "sessions": len(sessions),
+        "cues": [{"t": t, "label": label} for t, label in CUES],
+        "instructions_s": INSTRUCTIONS_S,
+        "spectrum_hz": SPECTRUM_HZ,
+        "thresholds": THRESHOLDS,
+        "days": sessions,
+    }
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(data, indent=2) + "\n")
-    print(f"{len(sessions)} session(s): {', '.join(sessions) or 'none'} -> {args.out}")
+    args.out.write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    kb = args.out.stat().st_size / 1024
+    print(f"{len(sessions)} session(s) -> {args.out} ({kb:.0f} KB)")
+    for s in sessions:
+        c = s["checks"]
+        mark = lambda ok: "ok" if ok else "FLAG"  # noqa: E731
+        print(
+            f"  {s['date']}  alpha jump {c['reactivity']['pre']}x / {c['reactivity']['post']}x {mark(c['reactivity']['ok'])}"
+            f" · baseline {c['baseline']['alpha_centre_hz']} Hz {mark(c['baseline']['ok'])}"
+            f" · timing {c['timing']['drift_s']} s, blinks {c['timing']['blink_ratio']}x {mark(c['timing']['ok'])}"
+        )
 
 
 if __name__ == "__main__":
