@@ -9,7 +9,7 @@ I meditated long before I worked with EEG, and felt what it did for me before I 
 - **A practice.** The seven-minute guided meditation in [Miracle of Mind](https://isha.sadhguru.org/global/en/miracle-of-mind), the free app from Sadhguru and Isha Foundation.
 - **A small dataset.** Each session is recorded on a [Neuro PlayGround (NPG) Lite](https://docs.upsidedownlabs.tech/hardware/bioamp/neuro-play-ground-lite/index.html), a three-channel wireless board from [Upside Down Labs](https://upsidedownlabs.tech/).
 - **A timer.** [One web page](timer/) that speaks each cue of a session, so I can keep my eyes closed.
-- **An open notebook.** The recordings, the code that reads them and whatever I find go here.
+- **An analysis.** The code that reads the recordings, and whatever I find.
 
 ## Why
 
