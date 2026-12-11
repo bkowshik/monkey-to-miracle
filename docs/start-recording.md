@@ -81,6 +81,7 @@ Filters are saved into the file. Keep them the same every session.
 - So work in relative numbers: shares of power, ratios, frequencies. The unknown gain cancels in them. A threshold in counts, like `BAD_PTP = 400`, holds only for this board, firmware and filter settings.
 - To get µV later: ask Upside Down Labs for the gain, or record a sine of known µV through a voltage divider and read off counts per µV.
 - The filters from step 4 are applied before saving: a 45 Hz low-pass with the DC offset removed, and a 50 Hz notch.
+- `scripts/journey.py` applies the notch and low-pass again, so a session where hum got through can still be read. Keep the filters on anyway: on 11 December, hum made up two-thirds of the signal.
 - `Counter` goes up by 1 and wraps at 255. A jump means dropped samples.
 
 ## Fixes
