@@ -1,81 +1,143 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 600" role="img" aria-labelledby="title desc">
-  <title id="title">Electrode spots on the 10-20 system</title>
-  <desc id="desc">Top view of the head, nose up. The green wire goes on Fpz, mid-forehead. The orange wire goes on A1, the left earlobe. The white wire goes on A2, the right earlobe. The other 10-20 positions are drawn in gray for orientation.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 570" role="img" aria-labelledby="title desc">
+  <title id="title">Electrode spots for every session</title>
+  <desc id="desc">Two views of the head. Top view, nose up, and left side view. The green wire goes on Fpz, mid-forehead, 3 to 4 cm above the bridge of the nose, on pin A0P. The orange wire goes on M1, the left mastoid, the bony bump behind the left ear, on pin A0N. The white wire goes on M2, the right mastoid, behind the right ear, on pin REF. Channel 1 records Fpz minus M1. The other 10-20 positions are drawn in gray for orientation.</desc>
   <style>
     text { font-family: "Instrument Sans", system-ui, sans-serif; font-size: 14px; fill: #30302e; }
+    .heading { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; fill: #6b6a63; }
     .muted { fill: #6b6a63; font-size: 12px; }
-    .line { fill: none; stroke: #6b6a63; stroke-width: 1.2; }
+    .strong { font-weight: 600; }
+    .line { fill: none; stroke: #6b6a63; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+    .thin { fill: none; stroke: #6b6a63; stroke-width: 1; stroke-linecap: round; }
     .guide { stroke: #b4b2a9; stroke-width: 0.8; stroke-dasharray: 3 3; }
-    .site { fill: none; stroke: #b4b2a9; stroke-width: 1; }
-    .site-label { fill: #888780; font-size: 12px; }
+    .rule { stroke: #d3d1c7; stroke-width: 1; }
+    .site { fill: none; stroke: #c4c2b9; stroke-width: 1; }
+    .site-label { fill: #9c9a92; font-size: 10.5px; }
     .green { fill: #2f8f4e; stroke: #1f6b38; stroke-width: 1.5; }
     .orange { fill: #e07b39; stroke: #a8551f; stroke-width: 1.5; }
     .white { fill: #ffffff; stroke: #6b6a63; stroke-width: 1.5; }
-    .on-dark { fill: #ffffff; font-weight: 500; }
-    .on-light { fill: #141413; font-weight: 500; }
+    .on-dark { fill: #ffffff; font-weight: 600; font-size: 12px; }
+    .on-light { fill: #141413; font-weight: 600; font-size: 12px; }
     @media (prefers-color-scheme: dark) {
       text { fill: #cfcdc4; }
-      .muted { fill: #a3a197; }
-      .line { stroke: #a3a197; }
+      .heading, .muted { fill: #a3a197; }
+      .line, .thin { stroke: #a3a197; }
       .guide { stroke: #5f5e5a; }
-      .site { stroke: #5f5e5a; }
-      .site-label { fill: #888780; }
+      .rule { stroke: #44433f; }
+      .site { stroke: #55544f; }
+      .site-label { fill: #7a7973; }
+      .on-dark { fill: #ffffff; }
+      .on-light { fill: #141413; }
     }
   </style>
 
-  <!-- Head, nose, ears -->
-  <circle class="line" cx="340" cy="270" r="190"/>
-  <path class="line" d="M322 82 L340 52 L358 82"/>
-  <ellipse class="line" cx="142" cy="270" rx="8" ry="28"/>
-  <ellipse class="line" cx="538" cy="270" rx="8" ry="28"/>
-  <text class="muted" x="314" y="62" text-anchor="end">Nasion</text>
-  <text class="muted" x="96" y="274" text-anchor="end">Left</text>
-  <text class="muted" x="584" y="274">Right</text>
+  <!-- ========== Top view ========== -->
+  <text class="heading" x="190" y="30" text-anchor="middle">Top view</text>
+
+  <circle class="line" cx="190" cy="215" r="145"/>
+  <path class="line" d="M176 73 L190 50 L204 73"/>
+  <ellipse class="line" cx="39" cy="215" rx="6" ry="22"/>
+  <ellipse class="line" cx="341" cy="215" rx="6" ry="22"/>
+  <text class="muted" x="214" y="58">Nose</text>
+  <text class="muted" x="27" y="219" text-anchor="end">Left</text>
+  <text class="muted" x="353" y="219">Right</text>
 
   <!-- Midline -->
-  <line class="guide" x1="340" y1="119" x2="340" y2="168"/>
-  <line class="guide" x1="340" y1="202" x2="340" y2="253"/>
-  <line class="guide" x1="340" y1="287" x2="340" y2="338"/>
-  <line class="guide" x1="340" y1="372" x2="340" y2="423"/>
+  <line class="guide" x1="190" y1="101" x2="190" y2="137"/>
+  <line class="guide" x1="190" y1="163" x2="190" y2="202"/>
+  <line class="guide" x1="190" y1="228" x2="190" y2="267"/>
+  <line class="guide" x1="190" y1="293" x2="190" y2="332"/>
 
   <!-- The rest of the 10-20 system, for orientation -->
   <g>
-    <circle class="site" cx="287.5" cy="108.3" r="17"/><text class="site-label" x="287.5" y="108.3" text-anchor="middle" dominant-baseline="central">Fp1</text>
-    <circle class="site" cx="392.5" cy="108.3" r="17"/><text class="site-label" x="392.5" y="108.3" text-anchor="middle" dominant-baseline="central">Fp2</text>
-    <circle class="site" cx="202.5" cy="170" r="17"/><text class="site-label" x="202.5" y="170" text-anchor="middle" dominant-baseline="central">F7</text>
-    <circle class="site" cx="268" cy="192" r="17"/><text class="site-label" x="268" y="192" text-anchor="middle" dominant-baseline="central">F3</text>
-    <circle class="site" cx="340" cy="185" r="17"/><text class="site-label" x="340" y="185" text-anchor="middle" dominant-baseline="central">Fz</text>
-    <circle class="site" cx="412" cy="192" r="17"/><text class="site-label" x="412" y="192" text-anchor="middle" dominant-baseline="central">F4</text>
-    <circle class="site" cx="477.5" cy="170" r="17"/><text class="site-label" x="477.5" y="170" text-anchor="middle" dominant-baseline="central">F8</text>
-    <circle class="site" cx="170" cy="270" r="17"/><text class="site-label" x="170" y="270" text-anchor="middle" dominant-baseline="central">T3</text>
-    <circle class="site" cx="255" cy="270" r="17"/><text class="site-label" x="255" y="270" text-anchor="middle" dominant-baseline="central">C3</text>
-    <circle class="site" cx="340" cy="270" r="17"/><text class="site-label" x="340" y="270" text-anchor="middle" dominant-baseline="central">Cz</text>
-    <circle class="site" cx="425" cy="270" r="17"/><text class="site-label" x="425" y="270" text-anchor="middle" dominant-baseline="central">C4</text>
-    <circle class="site" cx="510" cy="270" r="17"/><text class="site-label" x="510" y="270" text-anchor="middle" dominant-baseline="central">T4</text>
-    <circle class="site" cx="268" cy="348" r="17"/><text class="site-label" x="268" y="348" text-anchor="middle" dominant-baseline="central">P3</text>
-    <circle class="site" cx="340" cy="355" r="17"/><text class="site-label" x="340" y="355" text-anchor="middle" dominant-baseline="central">Pz</text>
-    <circle class="site" cx="412" cy="348" r="17"/><text class="site-label" x="412" y="348" text-anchor="middle" dominant-baseline="central">P4</text>
-    <circle class="site" cx="202.5" cy="370" r="17"/><text class="site-label" x="202.5" y="370" text-anchor="middle" dominant-baseline="central">T5</text>
-    <circle class="site" cx="477.5" cy="370" r="17"/><text class="site-label" x="477.5" y="370" text-anchor="middle" dominant-baseline="central">T6</text>
-    <circle class="site" cx="287.5" cy="431.7" r="17"/><text class="site-label" x="287.5" y="431.7" text-anchor="middle" dominant-baseline="central">O1</text>
-    <circle class="site" cx="340" cy="440" r="17"/><text class="site-label" x="340" y="440" text-anchor="middle" dominant-baseline="central">Oz</text>
-    <circle class="site" cx="392.5" cy="431.7" r="17"/><text class="site-label" x="392.5" y="431.7" text-anchor="middle" dominant-baseline="central">O2</text>
+    <circle class="site" cx="149.9" cy="91.6" r="13"/><text class="site-label" x="149.9" y="91.6" text-anchor="middle" dominant-baseline="central">Fp1</text>
+    <circle class="site" cx="230.1" cy="91.6" r="13"/><text class="site-label" x="230.1" y="91.6" text-anchor="middle" dominant-baseline="central">Fp2</text>
+    <circle class="site" cx="85.1" cy="138.7" r="13"/><text class="site-label" x="85.1" y="138.7" text-anchor="middle" dominant-baseline="central">F7</text>
+    <circle class="site" cx="135.1" cy="155.5" r="13"/><text class="site-label" x="135.1" y="155.5" text-anchor="middle" dominant-baseline="central">F3</text>
+    <circle class="site" cx="190" cy="150" r="13"/><text class="site-label" x="190" y="150" text-anchor="middle" dominant-baseline="central">Fz</text>
+    <circle class="site" cx="244.9" cy="155.5" r="13"/><text class="site-label" x="244.9" y="155.5" text-anchor="middle" dominant-baseline="central">F4</text>
+    <circle class="site" cx="294.9" cy="138.7" r="13"/><text class="site-label" x="294.9" y="138.7" text-anchor="middle" dominant-baseline="central">F8</text>
+    <circle class="site" cx="60.3" cy="215" r="13"/><text class="site-label" x="60.3" y="215" text-anchor="middle" dominant-baseline="central">T3</text>
+    <circle class="site" cx="125.1" cy="215" r="13"/><text class="site-label" x="125.1" y="215" text-anchor="middle" dominant-baseline="central">C3</text>
+    <circle class="site" cx="190" cy="215" r="13"/><text class="site-label" x="190" y="215" text-anchor="middle" dominant-baseline="central">Cz</text>
+    <circle class="site" cx="254.9" cy="215" r="13"/><text class="site-label" x="254.9" y="215" text-anchor="middle" dominant-baseline="central">C4</text>
+    <circle class="site" cx="319.7" cy="215" r="13"/><text class="site-label" x="319.7" y="215" text-anchor="middle" dominant-baseline="central">T4</text>
+    <circle class="site" cx="135.1" cy="274.5" r="13"/><text class="site-label" x="135.1" y="274.5" text-anchor="middle" dominant-baseline="central">P3</text>
+    <circle class="site" cx="190" cy="280" r="13"/><text class="site-label" x="190" y="280" text-anchor="middle" dominant-baseline="central">Pz</text>
+    <circle class="site" cx="244.9" cy="274.5" r="13"/><text class="site-label" x="244.9" y="274.5" text-anchor="middle" dominant-baseline="central">P4</text>
+    <circle class="site" cx="85.1" cy="291.3" r="13"/><text class="site-label" x="85.1" y="291.3" text-anchor="middle" dominant-baseline="central">T5</text>
+    <circle class="site" cx="294.9" cy="291.3" r="13"/><text class="site-label" x="294.9" y="291.3" text-anchor="middle" dominant-baseline="central">T6</text>
+    <circle class="site" cx="149.9" cy="338.4" r="13"/><text class="site-label" x="149.9" y="338.4" text-anchor="middle" dominant-baseline="central">O1</text>
+    <circle class="site" cx="190" cy="345" r="13"/><text class="site-label" x="190" y="345" text-anchor="middle" dominant-baseline="central">Oz</text>
+    <circle class="site" cx="230.1" cy="338.4" r="13"/><text class="site-label" x="230.1" y="338.4" text-anchor="middle" dominant-baseline="central">O2</text>
   </g>
 
   <!-- The three spots this project uses -->
-  <circle class="green" cx="340" cy="100" r="19"/>
-  <text class="on-dark" x="340" y="100" text-anchor="middle" dominant-baseline="central">Fpz</text>
-  <circle class="orange" cx="124" cy="304" r="17"/>
-  <text class="on-dark" x="124" y="304" text-anchor="middle" dominant-baseline="central">A1</text>
-  <circle class="white" cx="556" cy="304" r="17"/>
-  <text class="on-light" x="556" y="304" text-anchor="middle" dominant-baseline="central">A2</text>
+  <circle class="green" cx="190" cy="85" r="16"/>
+  <text class="on-dark" x="190" y="85" text-anchor="middle" dominant-baseline="central">Fpz</text>
+  <circle class="orange" cx="55" cy="268" r="15"/>
+  <text class="on-dark" x="55" y="268" text-anchor="middle" dominant-baseline="central">M1</text>
+  <circle class="white" cx="325" cy="268" r="15"/>
+  <text class="on-light" x="325" y="268" text-anchor="middle" dominant-baseline="central">M2</text>
 
-  <!-- Legend -->
-  <circle class="green" cx="196" cy="500" r="8"/>
-  <text x="214" y="500" dominant-baseline="central">Fpz, mid-forehead: green wire, A0P</text>
-  <circle class="orange" cx="196" cy="526" r="8"/>
-  <text x="214" y="526" dominant-baseline="central">A1, left earlobe: orange wire, A0N</text>
-  <circle class="white" cx="196" cy="552" r="8"/>
-  <text x="214" y="552" dominant-baseline="central">A2, right earlobe: white wire, REF</text>
-  <text class="muted" x="340" y="580" text-anchor="middle">Gray: the rest of the 10-20 system. Fpz is 10% of nasion to inion back from the nasion.</text>
+  <text class="muted" x="190" y="390" text-anchor="middle">Nose up. Gray: the other 10-20 sites.</text>
+
+  <!-- ========== Left side view ========== -->
+  <text class="heading" x="565" y="30" text-anchor="middle">Left side</text>
+
+  <!-- Profile, facing left -->
+  <path class="line" d="M515 372
+    C512 356, 505 346, 490 341
+    C470 336, 456 330, 453 318
+    C451 309, 452 303, 449 297
+    L455 291
+    L449 285
+    C451 276, 456 270, 452 264
+    L429 253
+    C438 237, 450 220, 457 205
+    C452 195, 451 181, 454 161
+    C461 110, 510 62, 580 60
+    C650 58, 695 110, 695 175
+    C695 236, 678 276, 663 297
+    C652 316, 649 344, 650 372"/>
+
+  <!-- Eye -->
+  <path class="thin" d="M474 200 C480 196, 488 196, 494 200"/>
+
+  <!-- Ear -->
+  <path class="line" d="M584 206
+    C600 192, 620 208, 614 230
+    C611 242, 603 248, 600 256
+    C597 264, 589 268, 583 262"/>
+  <path class="thin" d="M592 214 C603 210, 608 222, 602 232 C598 238, 594 240, 592 246"/>
+
+  <!-- Spots -->
+  <circle class="green" cx="455" cy="160" r="16"/>
+  <text class="on-dark" x="455" y="160" text-anchor="middle" dominant-baseline="central">Fpz</text>
+  <circle class="orange" cx="628" cy="262" r="15"/>
+  <text class="on-dark" x="628" y="262" text-anchor="middle" dominant-baseline="central">M1</text>
+
+  <text class="muted" x="565" y="390" text-anchor="middle">The right side mirrors it: white on M2.</text>
+
+  <!-- ========== Legend ========== -->
+  <line class="rule" x1="40" y1="414" x2="680" y2="414"/>
+  <text class="muted" x="88" y="436">Wire</text>
+  <text class="muted" x="160" y="436">Pin</text>
+  <text class="muted" x="216" y="436">Spot</text>
+
+  <circle class="green" cx="66" cy="462" r="8"/>
+  <text x="88" y="462" dominant-baseline="central">Green</text>
+  <text class="strong" x="160" y="462" dominant-baseline="central">A0P</text>
+  <text x="216" y="462" dominant-baseline="central"><tspan class="strong">Fpz</tspan>, mid-forehead, 3–4 cm above the bridge of the nose</text>
+
+  <circle class="orange" cx="66" cy="490" r="8"/>
+  <text x="88" y="490" dominant-baseline="central">Orange</text>
+  <text class="strong" x="160" y="490" dominant-baseline="central">A0N</text>
+  <text x="216" y="490" dominant-baseline="central"><tspan class="strong">M1</tspan>, left mastoid: the bony bump behind the left ear</text>
+
+  <circle class="white" cx="66" cy="518" r="8"/>
+  <text x="88" y="518" dominant-baseline="central">White</text>
+  <text class="strong" x="160" y="518" dominant-baseline="central">REF</text>
+  <text x="216" y="518" dominant-baseline="central"><tspan class="strong">M2</tspan>, right mastoid: the bony bump behind the right ear</text>
+
+  <text class="muted" x="360" y="554" text-anchor="middle">Channel 1 records Fpz minus M1. REF holds the amplifier at the body's level; it is not part of the signal.</text>
 </svg>
