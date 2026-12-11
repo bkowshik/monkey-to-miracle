@@ -229,10 +229,7 @@ a { color: inherit; }
 /* Journey charts. Chart colours sit beside the palette; dark mode has its own steps. */
 
 :root {
-  --day-old: #a49bea;       /* oldest session; newer ones step toward --day-new */
-  --day-new: #3f33a3;
-  --series-before: #257de0;
-  --series-after: #f47230;
+  --day-pin: #d95a11;       /* the pinned or hovered day. Purple (--accent) is kept for the meditation. */
   --status-good: #0aac23;
   --status-warn: #fbb315;
   --grid: #e9e6dc;
@@ -243,10 +240,7 @@ a { color: inherit; }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --day-old: #4f4795;
-    --day-new: #c9c2ff;
-    --series-before: #338ced;
-    --series-after: #e76624;
+    --day-pin: #f58142;
     --grid: #2e2d2a;
     --axis: #4a4843;
   }
@@ -300,8 +294,8 @@ a { color: inherit; }
 .viz-chart .line-day { stroke: var(--muted-foreground); stroke-width: 1.25; opacity: var(--faint); transition: opacity 0.12s; }
 .viz-chart .line-median { stroke: var(--foreground); stroke-width: 2; pointer-events: none; }
 .has-selection .viz-chart .line-day { opacity: calc(var(--faint) * 0.6); }
-.viz-chart .line-day.is-hover { stroke: var(--day-new); stroke-width: 1.5; opacity: 0.9; }
-.viz-chart .line-day.is-selected { stroke: var(--day-new); stroke-width: 2.25; opacity: 1; }
+.viz-chart .line-day.is-hover { stroke: var(--day-pin); stroke-width: 1.5; opacity: 0.9; }
+.viz-chart .line-day.is-selected { stroke: var(--day-pin); stroke-width: 2.25; opacity: 1; }
 .viz-chart .mark.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
 .viz-chart .mark.is-selected { stroke: var(--foreground); stroke-width: 2; }
 .viz-chart .panel-title { fill: var(--foreground); font-size: 12px; font-weight: 600; }

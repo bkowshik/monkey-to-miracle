@@ -403,7 +403,7 @@
       }
       hoverIn(f.svg, near && near.date);
       if (!near) return tip.hide();
-      const rows = [{ color: "var(--day-new)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
+      const rows = [{ color: "var(--day-pin)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
       const med = opts.median(k);
       if (days.length > 1 && med != null) rows.push({ color: MEDIAN, value: opts.fmt(med), label: "median" });
       tip.show(px, py, near.long, rows);
@@ -580,7 +580,7 @@
       }
       hoverIn(f.svg, near && near.date);
       // Near a day's line: that day, with the median beside it. Otherwise the median alone.
-      if (near) tip.show(px, py, `${near.long} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-new)", value: pct(near.state[p.key][k]), label: list.length > 1 ? `${p.key} · median ${pct(p.med[k])}` : p.key })));
+      if (near) tip.show(px, py, `${near.long} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-pin)", value: pct(near.state[p.key][k]), label: list.length > 1 ? `${p.key} · median ${pct(p.med[k])}` : p.key })));
       else if (list.length > 1) tip.show(px, py, `Median of ${list.length} days · ${where(k)}`, panels.map((p) => ({ color: MEDIAN, value: pct(p.med[k]), label: p.key })));
       else tip.hide();
     };
