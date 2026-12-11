@@ -34,11 +34,13 @@ System Settings → Privacy & Security → Bluetooth → **Google Chrome** on.
 
 | Wire | Pin | Spot |
 |---|---|---|
-| Green | A0P | Forehead |
-| Orange | A0N | Left earlobe |
-| White | REF | Right earlobe |
+| Green | A0P | Fpz: mid-forehead, 3–4 cm above the bridge of the nose |
+| Orange | A0N | M1: left mastoid, the bony bump behind the left ear |
+| White | REF | M2: right mastoid, the bony bump behind the right ear |
 
-![Top view of the head, nose up: green on Fpz mid-forehead, orange on the left earlobe (A1), white on the right earlobe (A2)](electrodes.svg)
+![Top and left-side views of the head: green on Fpz mid-forehead, orange on the left mastoid (M1), white on the right mastoid (M2)](electrodes.svg)
+
+The same three spots every session. Channel 1 records Fpz minus M1; REF is not part of the signal.
 
 ### 3. Connect
 
