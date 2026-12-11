@@ -1,7 +1,7 @@
 // Journey charts: reads the summary Jekyll inlines from _data/journey.json
 // (written by scripts/journey.py) and draws every chart as plain SVG.
 //
-// Built for many sessions: every chart shows all sessions in the range (all of
+// Built for many days: every chart shows all sessions in the range (all of
 // them by default). Per-session curves are drawn faint behind the selected
 // session; everything else is one mark per session on a date axis, or one row
 // or column per session.
@@ -34,7 +34,7 @@
 
   const CHECKS = [
     { key: "reactivity", label: "1 · Alpha reacts", short: "Alpha", value: (c) => `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}`, rule: () => `both ≥ ${T.reactivity_min}×, start · end` },
-    { key: "baseline", label: "2 · Baseline repeats", short: "Baseline", value: (c) => `${c.baseline.alpha_centre_hz ?? "–"} Hz`, rule: (c) => `within ${T.centre_band_hz} Hz of ${c.baseline.median_centre_hz} Hz` },
+    { key: "baseline", label: "2 · Rhythm holds", short: "Rhythm", value: (c) => `${c.baseline.alpha_centre_hz ?? "–"} Hz`, rule: (c) => `within ${T.centre_band_hz} Hz of ${c.baseline.median_centre_hz} Hz` },
     { key: "timing", label: "3 · Timing holds", short: "Timing", value: (c) => `${signed(c.timing.drift_s)} s · blinks ${times(c.timing.blink_ratio)}`, rule: () => `within ± ${T.timing_s} s; blinks ≥ ${T.blink_ratio_min}×` },
   ];
 
@@ -400,7 +400,7 @@
 
   const shift = (d) => (state.align === "eyes" ? d.offset_s || 0 : 0);
   const shareAt = (d, t) => d.alpha.share[Math.floor((t + shift(d)) / STEP)] ?? null;
-  const unit = () => (state.align === "eyes" ? "min on the timer" : "min since Record");
+  const unit = () => (state.align === "eyes" ? "min on the timer" : "min since the start");
 
   function minuteAxis(f, x, narrow, label) {
     const unitW = textWidth(label, 11) + 12;
@@ -417,8 +417,8 @@
   function contextLegend(id, list, sel, others) {
     legend(id, [
       { color: "var(--day-new)", label: sel.long },
-      ...(list.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: `median of ${list.length} sessions` }] : []),
-      ...(others.length ? [{ color: "var(--muted-foreground)", faint: true, label: others.length === 1 ? "the other session" : `each of the other ${others.length}` }] : []),
+      ...(list.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: `median of ${list.length} days` }] : []),
+      ...(others.length ? [{ color: "var(--muted-foreground)", faint: true, label: others.length === 1 ? "the other day" : `each of the other ${others.length}` }] : []),
     ]);
   }
 
@@ -556,8 +556,8 @@
   // ---------- check 1 ----------
 
   const REACT = [
-    { key: "pre", label: "start of the session", color: "var(--series-before)", shape: "circle", nudge: -3 },
-    { key: "post", label: "end of the session", color: "var(--series-after)", shape: "diamond", nudge: 3 },
+    { key: "pre", label: "start of the sitting", color: "var(--series-before)", shape: "circle", nudge: -3 },
+    { key: "post", label: "end of the sitting", color: "var(--series-after)", shape: "diamond", nudge: 3 },
   ];
 
   function reactChart() {
@@ -598,7 +598,7 @@
       refLabel: "median",
       series: [{ color: "var(--day-new)", get: (d) => d.checks.baseline.alpha_centre_hz }],
       tip: (d) => [
-        { color: "var(--day-new)", value: `${d.checks.baseline.alpha_centre_hz ?? "–"} Hz`, label: "alpha centre" },
+        { color: "var(--day-new)", value: `${d.checks.baseline.alpha_centre_hz ?? "–"} Hz`, label: "alpha frequency" },
         { value: pct(d.checks.baseline.alpha_share), label: "alpha share" },
         { value: d.checks.baseline.ok ? "✓ pass" : "! look again", label: `within ${band} Hz of ${med} Hz` },
       ],
@@ -703,7 +703,7 @@
       [d.long, `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}`, `${c.baseline.alpha_centre_hz ?? "–"} Hz`, `${signed(c.timing.drift_s)} s`, times(c.timing.blink_ratio)].forEach((v) => html("td", "", v, tr));
     }
     const sel = selected();
-    document.getElementById("block-table-title").textContent = `Blocks of ${sel.long}`;
+    document.getElementById("block-table-title").textContent = `Blocks, ${sel.long}`;
     const blocks = document.querySelector("#block-table tbody");
     blocks.replaceChildren();
     for (const b of sel.blocks) {

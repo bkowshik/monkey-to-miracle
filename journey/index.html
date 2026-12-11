@@ -2,115 +2,102 @@
 layout: default
 title: Journey
 emoji_title: true
-description: What the recordings show so far, session by session.
+description: Seven minutes of meditation a day, from monkey mind to miracle mind.
 ---
 
 <h1 class="emoji-title"><a href="{{ '/' | relative_url }}" aria-label="Home">🐒 ✨</a> <span class="name">Journey</span></h1>
 
 <div class="stat">
   <p class="stat-value">{{ site.data.journey.sessions }}</p>
-  <p class="stat-label">Sessions recorded</p>
+  <p class="stat-label">Days of meditation</p>
 </div>
 
-<p class="viz-intro">Every session is one recording: eyes open, eyes closed, the seven-minute meditation, eyes closed, eyes open (<a href="{{ '/docs/session-timeline' | relative_url }}">timeline</a>). Before reading anything into the meditation, each recording has to pass three checks. Each check tests the board, the electrodes or the timing in a different way.</p>
+<p class="viz-intro">Seven minutes a day, from monkey mind toward miracle mind, with the <a href="{{ '/timer/' | relative_url }}">timer</a> keeping time and an EEG listening in.</p>
 
 <div class="viz" id="journey" hidden>
 
-  <div class="viz-filters" role="group" aria-label="Which sessions to show">
+  <div class="viz-filters" role="group" aria-label="Which days to show">
     <div class="viz-toggle" id="range-toggle" role="group" aria-label="Date range">
       <button type="button" data-range="7">7 days</button>
       <button type="button" data-range="30">30 days</button>
       <button type="button" data-range="90">90 days</button>
       <button type="button" data-range="all" aria-pressed="true">All</button>
     </div>
-    <div class="viz-day" role="group" aria-label="Selected session">
-      <button type="button" id="day-prev" aria-label="Earlier session">‹</button>
-      <select id="day-select" aria-label="Session"></select>
-      <button type="button" id="day-next" aria-label="Later session">›</button>
+    <div class="viz-day" role="group" aria-label="Selected day">
+      <button type="button" id="day-prev" aria-label="Earlier day">‹</button>
+      <select id="day-select" aria-label="Day"></select>
+      <button type="button" id="day-next" aria-label="Later day">›</button>
     </div>
   </div>
 
-  <h2>Can each session be trusted?</h2>
-  <p>One column per session, oldest on the left. Click one to select it; the menu above picks one too.</p>
-  <figure class="viz-figure viz-wide">
-    <div class="viz-chart" id="chart-strip" role="img" aria-label="Pass or flag for each check, one column per session"></div>
-  </figure>
-  <div class="viz-table-wrap"><table class="viz-status" id="status-table">
-    <thead><tr><th>Check</th><th id="status-day">Session</th><th>Passes when</th></tr></thead>
-    <tbody></tbody>
-  </table></div>
-
-  <h2>Alpha through the session</h2>
-  <p>Alpha (8–12 Hz) as a share of all 1–40 Hz power. It should sit high whenever the eyes are closed and drop when they open. The selected session is drawn bold over every other session, with the median of all of them dashed.</p>
+  <h2>Through the sitting</h2>
+  <p>Alpha (8–12 Hz), the rhythm of a resting mind with eyes closed.</p>
   <div class="viz-controls">
-    <div class="viz-toggle" id="align-toggle" role="group" aria-label="Line up sessions on">
+    <div class="viz-toggle" id="align-toggle" role="group" aria-label="Line up days on">
       <span class="viz-toggle-label">Line up on</span>
       <button type="button" data-align="eyes" aria-pressed="true">Eyes closing</button>
-      <button type="button" data-align="record" aria-pressed="false">Record</button>
+      <button type="button" data-align="record" aria-pressed="false">Start</button>
     </div>
   </div>
   <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="alpha-legend"></div>
-    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share over the selected session, over every other session"></div>
-    <figcaption>Shaded: eyes open, per the timer. One point per 15 s. Blinks pull the eyes-open stretches down.</figcaption>
+    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share through the selected day's sitting, over every other day"></div>
   </figure>
   <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="heat-legend"></div>
-    <div class="viz-chart" id="chart-heat" role="img" aria-label="Alpha share over every session in the range, one row per session"></div>
-    <figcaption>Every session, newest at the top. Each row is one session; the stronger the colour, the more alpha, so eyes-closed stretches show as strong bands. Click a row to select it.</figcaption>
+    <div class="viz-chart" id="chart-heat" role="img" aria-label="Alpha share through every sitting, one row per day"></div>
+    <figcaption>Every day, newest on top. Click a row to pick a day.</figcaption>
   </figure>
 
-  <h2>1 · Alpha rises when the eyes close</h2>
-  <p>Alpha power with eyes closed, divided by alpha power with eyes open: once at the start, once at the end. If both are above 2×, the electrode was picking up brain rhythm for the whole session. It is a ratio, so the board's unknown gain cancels out.</p>
+  <h2>Can the recording be trusted?</h2>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-chart" id="chart-strip" role="img" aria-label="Pass or flag for each check, one column per day"></div>
+  </figure>
+  <div class="viz-table-wrap"><table class="viz-status" id="status-table">
+    <thead><tr><th>Check</th><th id="status-day">Day</th><th>Passes when</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+
+  <h3>1 · Alpha rises when the eyes close</h3>
   <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="react-legend"></div>
-    <div class="viz-chart" id="chart-react" role="img" aria-label="Eyes-closed over eyes-open alpha power per session, at the start and the end"></div>
+    <div class="viz-chart" id="chart-react" role="img" aria-label="Eyes-closed over eyes-open alpha per day, at the start and the end"></div>
   </figure>
 
-  <h2>2 · The eyes-closed rest looks the same each day</h2>
-  <p>A person's alpha frequency barely moves from day to day. If it jumps, the electrode spot or the settings changed. If it holds, the days can be compared.</p>
+  <h3>2 · The resting rhythm holds</h3>
   <figure class="viz-figure viz-wide">
-    <div class="viz-chart" id="chart-centre" role="img" aria-label="Alpha centre frequency of the eyes-closed rest per session"></div>
-    <figcaption>Alpha centre: the power-weighted mean frequency in 7–13 Hz, in the eyes-closed rest before the meditation. Band: median of all sessions ± 0.5 Hz.</figcaption>
+    <div class="viz-chart" id="chart-centre" role="img" aria-label="Eyes-closed alpha frequency per day"></div>
+    <figcaption>Eyes-closed alpha frequency, before the meditation.</figcaption>
   </figure>
   <figure class="viz-figure">
     <div class="viz-legend" id="spectrum-legend"></div>
-    <div class="viz-chart" id="chart-spectrum" role="img" aria-label="Spectrum of the eyes-closed rest, selected session over every other session"></div>
-    <figcaption>Spectrum of the same rest: share of 1–40 Hz power in each 0.5 Hz bin. Shaded: 8–12 Hz.</figcaption>
+    <div class="viz-chart" id="chart-spectrum" role="img" aria-label="Spectrum of the eyes-closed rest, selected day over every other day"></div>
   </figure>
 
-  <h2>3 · The blocks land where the timer says</h2>
-  <p>From the moment alpha shows my eyes closing to the moment it shows them opening at the end should take the timer's 706 s. Blinks give a second, independent reading: many per minute with eyes open, almost none with them closed.</p>
+  <h3>3 · The timing holds</h3>
   <figure class="viz-figure viz-wide">
-    <div class="viz-chart" id="chart-drift" role="img" aria-label="Seconds between the final eyes opening and the timer's cue, per session"></div>
-    <figcaption>How far the final eyes opening landed from the timer's “Open your eyes” cue. Shaded: ± 5 s.</figcaption>
+    <div class="viz-chart" id="chart-drift" role="img" aria-label="Seconds between the eyes opening and the timer's cue, per day"></div>
+    <figcaption>Eyes opening against the timer's cue.</figcaption>
   </figure>
   <figure class="viz-figure viz-wide">
-    <div class="viz-chart" id="chart-blinks" role="img" aria-label="Blinks per minute with eyes open over eyes closed, per session"></div>
-    <figcaption>Blinks per minute with eyes open, over blinks per minute with eyes closed. Dashed: the 3× pass line.</figcaption>
+    <div class="viz-chart" id="chart-blinks" role="img" aria-label="Blinks with eyes open over eyes closed, per day"></div>
+    <figcaption>Blinks, eyes open over eyes closed.</figcaption>
   </figure>
 
   <details class="viz-details">
-    <summary>Every number, as a table</summary>
-    <h3>Each session in the range</h3>
+    <summary>Numbers</summary>
     <div class="viz-table-wrap"><table id="days-table">
-      <thead><tr><th>Session</th><th>Alpha jump, start · end</th><th>Alpha centre</th><th>Drift</th><th>Blinks, open ÷ closed</th></tr></thead>
+      <thead><tr><th>Day</th><th>Alpha jump, start · end</th><th>Alpha frequency</th><th>Timing</th><th>Blinks, open ÷ closed</th></tr></thead>
       <tbody></tbody>
     </table></div>
-    <h3 id="block-table-title">Blocks of the selected session</h3>
+    <h3 id="block-table-title">Blocks</h3>
     <div class="viz-table-wrap"><table id="block-table">
-      <thead><tr><th>Block</th><th>From</th><th>To</th><th>Alpha share</th><th>Alpha centre</th><th>Blinks / min</th><th>Rejected</th></tr></thead>
+      <thead><tr><th>Block</th><th>From</th><th>To</th><th>Alpha share</th><th>Alpha frequency</th><th>Blinks / min</th><th>Rejected</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </details>
 
-  <h2>Where the checks come from</h2>
-  <ul class="viz-notes">
-    <li>Alpha drops from eyes closed to eyes open in resting EEG: <a href="https://doi.org/10.1016/j.clinph.2007.07.028">Barry et al., 2007</a>. The 2× pass line is my own starting point, to be tuned as sessions add up.</li>
-    <li>Individual alpha frequency is a stable trait, with high test-retest stability: <a href="https://doi.org/10.1111/psyp.12043">Grandy et al., 2013</a>. Eyes-closed peak frequency at the forehead is reproducible and agrees with other regions: <a href="https://doi.org/10.1177/1550059420914832">Choi et al., 2020</a>.</li>
-    <li>Blinks are counted as large slow swings on the forehead electrode. The eyes-open over eyes-closed ratio means more than the raw count.</li>
-    <li>Computed by <a href="https://github.com/bkowshik/monkey-to-miracle/blob/main/scripts/journey.py"><code>scripts/journey.py</code></a> from the raw recordings, which stay off this site. The page holds only coarse, relative numbers: shares of power, frequencies, ratios and times, no finer than 15 s or 0.5 Hz. Updated {{ site.data.journey.updated }}.</li>
-  </ul>
+  <p class="viz-sources">Sources: <a href="https://doi.org/10.1016/j.clinph.2007.07.028">Barry et al., 2007</a> · <a href="https://doi.org/10.1111/psyp.12043">Grandy et al., 2013</a> · <a href="https://doi.org/10.1177/1550059420914832">Choi et al., 2020</a></p>
 </div>
 
 <noscript><p>The charts on this page need JavaScript.</p></noscript>
