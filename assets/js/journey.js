@@ -293,18 +293,70 @@
 
   // ---------- alpha through the sitting ----------
 
+  // The sitting, stretch by stretch. Only the seven minutes of meditation are highlighted;
+  // the instructions before them are their own stretch.
+  const MEDITATE = PLAY + data.instructions_s;
+  const STRETCH = {
+    open: { label: "eyes open", short: "open" },
+    closed: { label: "eyes closed", short: "closed" },
+    instructions: { label: "instructions", short: "instr." },
+    meditation: { label: "meditation", short: "meditation" },
+  };
   const TIMER_BLOCKS = [
-    { from: 0, to: CLOSE, label: "eyes open", fill: "var(--band-open)" },
-    { from: CLOSE, to: PLAY, label: "eyes closed" },
-    { from: PLAY, to: END, label: "meditation", fill: "var(--band-meditation)" },
-    { from: END, to: OPEN, label: "eyes closed" },
-    { from: OPEN, to: X_MAX, label: "eyes open", fill: "var(--band-open)" },
+    { from: 0, to: CLOSE, kind: "open", fill: "var(--band-open)" },
+    { from: CLOSE, to: PLAY, kind: "closed" },
+    { from: PLAY, to: MEDITATE, kind: "instructions" },
+    { from: MEDITATE, to: END, kind: "meditation", fill: "var(--band-meditation)" },
+    { from: END, to: OPEN, kind: "closed" },
+    { from: OPEN, to: X_MAX, kind: "open", fill: "var(--band-open)" },
   ];
 
   function blockAt(t) {
-    if (t >= PLAY && t < PLAY + data.instructions_s) return "instructions";
     const b = TIMER_BLOCKS.find((b) => t >= b.from && t < b.to);
-    return b ? b.label : "";
+    return b ? STRETCH[b.kind].label : "";
+  }
+
+  // The timeline above a chart: a strip with one piece per stretch, each named.
+  // Names sit in rows so that a short stretch, like the instructions, keeps its name:
+  // two rows, or three on a very narrow screen.
+  const timelineRows = (width) => (width < 360 ? 3 : 2);
+  const timelineH = (width) => 10 + 13 * timelineRows(width); // room the strip and its names need
+  function timeline(f, segs, bottom) {
+    const h = 4;
+    const rows = Array.from({ length: timelineRows(f.width) }, (_, i) => bottom - h - 6 - 13 * i);
+    const taken = rows.map(() => []); // [left, right] of each name already in a row
+    for (const g of segs) el("rect", { class: `tl-seg tl-${g.kind}`, x: g.x0 + 0.5, y: bottom - h, width: Math.max(1, g.x1 - g.x0 - 1), height: h }, f.svg);
+    // The instructions and the meditation are named first, so they never lose their place.
+    const first = (g) => (g.kind === "instructions" ? 0 : g.kind === "meditation" ? 1 : 2);
+    for (const g of segs.slice().sort((a, b) => first(a) - first(b))) {
+      const cx = (g.x0 + g.x1) / 2;
+      const { label, short } = STRETCH[g.kind];
+      // Lower row: only a name that fits over its own stretch. Otherwise the upper row, with
+      // a tick down to the stretch. "instr." is a last resort: the full word reads better.
+      const upper = rows.slice(1).map((_, i) => i + 1);
+      const tries = g.kind === "instructions"
+        ? [[label, 0], ...upper.map((i) => [label, i]), [short, 0], ...upper.map((i) => [short, i])]
+        : [[label, 0], [short, 0], ...upper.map((i) => [label, i]), ...upper.map((i) => [short, i])];
+      for (const [name, row] of tries) {
+        const text = el("text", { class: "band-label", y: rows[row], "text-anchor": "middle" }, f.svg);
+        text.textContent = name;
+        const w = text.getComputedTextLength() || textWidth(name);
+        // A name wider than the first or last stretch leans outward, into the chart's margin.
+        let left = cx - w / 2;
+        const edge = g === segs[0] || g === segs[segs.length - 1];
+        if (row === 0 && w > g.x1 - g.x0) left = g === segs[0] ? g.x1 - 1 - w : edge ? g.x0 + 1 : left;
+        left = Math.max(2, Math.min(f.width - w - 2, left));
+        const fits = (row > 0 || edge || w <= g.x1 - g.x0 + 6) && taken[row].every(([l, r]) => left >= r + 3 || left + w <= l - 3);
+        if (!fits) {
+          text.remove();
+          continue;
+        }
+        text.setAttribute("x", left + w / 2);
+        taken[row].push([left, left + w]);
+        if (row > 0) el("line", { class: "tl-leader", x1: cx, x2: cx, y1: rows[row] + 3, y2: bottom - h - 1 }, f.svg);
+        break;
+      }
+    }
   }
 
   // Every day is lined up on its eyes closing, so the blocks match the timer.
@@ -370,15 +422,15 @@
   function alphaChart() {
     const box = document.getElementById("chart-alpha");
     const narrow = box.clientWidth < 520;
-    const f = frame(box, narrow ? 250 : 320, { t: 26, r: 10, b: 30, l: 40 });
+    const tlH = timelineH(box.clientWidth);
+    const f = frame(box, (narrow ? 224 : 294) + tlH, { t: tlH, r: 10, b: 30, l: 40 });
     const x = scale(0, X_MAX, f.x0, f.x1);
     const y = scale(0, 0.8, f.y0, f.y1);
 
     for (const b of TIMER_BLOCKS) {
-      const x0 = x(b.from), x1 = x(Math.min(b.to, X_MAX));
-      if (b.fill) el("rect", { x: x0, y: f.y1, width: x1 - x0, height: f.y0 - f.y1 }, f.svg).style.fill = b.fill;
-      if (textWidth(b.label) < x1 - x0 - 6) el("text", { class: "band-label", x: (x0 + x1) / 2, y: f.y1 - 9, "text-anchor": "middle" }, f.svg).textContent = b.label;
+      if (b.fill) el("rect", { x: x(b.from), y: f.y1, width: x(b.to) - x(b.from), height: f.y0 - f.y1 }, f.svg).style.fill = b.fill;
     }
+    timeline(f, TIMER_BLOCKS.map((b) => ({ kind: b.kind, x0: x(b.from), x1: x(b.to) })), f.y1 - 2);
     gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
     minuteAxis(f, x, narrow);
 
@@ -425,20 +477,26 @@
     if (!list.length) return;
     const n = list[0].state.alpha.length; // before, the minutes, after
     const minutes = n - 2;
-    // Before and after stand a little apart from the minutes of the meditation.
-    const slot = (k) => (k === 0 ? 0 : k === n - 1 ? n + 0.2 : k + 0.6);
+    // Along the x axis: the rest before, a gap for the instructions, the minutes, the rest after.
+    const slot = (k) => (k === 0 ? 0 : k === n - 1 ? n + 0.25 : k + 0.85);
     const where = (k) => (k === 0 ? "before" : k === n - 1 ? "after" : `minute ${k}`);
 
     const narrow = box.clientWidth < 520;
     const panelH = narrow ? 100 : 124;
     const head = 24;
     const gapY = 12;
-    const top0 = 18; // room for the "meditation" label
+    const top0 = timelineH(box.clientWidth) + 2;
     const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 28, { t: top0, r: 12, b: 28, l: 44 });
-    const x = scale(slot(0) - 0.5, slot(n - 1) + 0.5, f.x0, f.x1);
+    const x = scale(slot(0) - 0.55, slot(n - 1) + 0.55, f.x0, f.x1);
+    const restX1 = x(slot(0) + 0.55);
     const medX0 = x(slot(1) - 0.5);
     const medX1 = x(slot(minutes) + 0.5);
-    el("text", { class: "band-label", x: (medX0 + medX1) / 2, y: 11, "text-anchor": "middle" }, f.svg).textContent = narrow ? "meditation" : "meditation, minute by minute";
+    timeline(f, [
+      { kind: "closed", x0: f.x0, x1: restX1 },
+      { kind: "instructions", x0: restX1, x1: medX0 },
+      { kind: "meditation", x0: medX0, x1: medX1 },
+      { kind: "closed", x0: medX1, x1: f.x1 },
+    ], top0 - 4);
 
     const panels = STATE.map((b, i) => {
       const top = top0 + i * (head + panelH + gapY) + head;
