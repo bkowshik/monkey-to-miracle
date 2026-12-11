@@ -298,13 +298,15 @@ a { color: inherit; }
 .viz-chart .line-thin { stroke-width: 1.25; opacity: 0.55; }
 /* One line per day. Hover marks a day in its own chart; a click pins it in every chart. */
 .viz-chart .line-day { stroke: var(--muted-foreground); stroke-width: 1.25; opacity: var(--faint); transition: opacity 0.12s; }
-.viz-chart .line-median { stroke: var(--muted-foreground); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
+.viz-chart .line-median { stroke: var(--foreground); stroke-width: 2; pointer-events: none; }
 .has-selection .viz-chart .line-day { opacity: calc(var(--faint) * 0.6); }
-.viz-chart .line-day.is-hover { stroke: var(--foreground); stroke-width: 1.5; opacity: 0.85; }
+.viz-chart .line-day.is-hover { stroke: var(--day-new); stroke-width: 1.5; opacity: 0.9; }
 .viz-chart .line-day.is-selected { stroke: var(--day-new); stroke-width: 2.25; opacity: 1; }
 .viz-chart .mark.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
 .viz-chart .mark.is-selected { stroke: var(--foreground); stroke-width: 2; }
 .viz-chart .panel-title { fill: var(--foreground); font-size: 12px; font-weight: 600; }
+.viz-chart .panel-stat { font-size: 11.5px; white-space: pre; }
+.viz-chart .panel-stat-value { fill: var(--foreground); font-weight: 600; }
 .viz-chart .faded { opacity: 0.18; }
 .viz-chart .crosshair { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 2 3; }
 .viz-chart .threshold { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 4 4; }

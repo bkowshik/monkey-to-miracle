@@ -374,6 +374,10 @@
   // Lines get fainter as days add up, so 100 of them read as a cloud, not a tangle.
   const faint = (n) => (n > 60 ? 0.1 : n > 20 ? 0.18 : n > 5 ? 0.35 : 0.7);
 
+  // The median of all days is drawn once there are two or more, and named above the chart.
+  const MEDIAN = "var(--foreground)";
+  const medianKey = (n) => (n > 1 ? [{ color: MEDIAN, label: `median of ${n} days` }] : []);
+
   // Hover and click for the many-line charts: the line nearest the pointer.
   function lineHover(f, box, opts) {
     const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
@@ -401,7 +405,7 @@
       if (!near) return tip.hide();
       const rows = [{ color: "var(--day-new)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
       const med = opts.median(k);
-      if (days.length > 2 && med != null) rows.push({ dash: true, value: opts.fmt(med), label: "median" });
+      if (days.length > 1 && med != null) rows.push({ color: MEDIAN, value: opts.fmt(med), label: "median" });
       tip.show(px, py, near.long, rows);
     };
     hit.addEventListener("pointermove", move);
@@ -449,9 +453,9 @@
     lines.style.setProperty("--faint", faint(days.length));
     for (const d of days) el("path", { class: "line line-day", d: path(grid.map((t) => shareAt(d, t))), "data-day": d.date, "data-raise": "" }, lines);
     const med = grid.map((t) => median(days.map((d) => shareAt(d, t))));
-    if (days.length > 2) el("path", { class: "line line-median", d: path(med) }, f.svg);
+    if (days.length > 1) el("path", { class: "line line-median", d: path(med) }, f.svg);
 
-    legend(document.getElementById("alpha-legend"), days.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: "median" }] : []);
+    legend(document.getElementById("alpha-legend"), medianKey(days.length));
     lineHover(f, box, {
       index: (px) => Math.max(0, Math.min(grid.length - 1, Math.floor(x.invert(px) / STEP))),
       x: (k) => x(grid[k]),
@@ -483,7 +487,7 @@
 
     const narrow = box.clientWidth < 520;
     const panelH = narrow ? 100 : 124;
-    const head = 24;
+    const head = narrow ? 40 : 24; // each panel's title, with its summary beside it or under it
     const gapY = 12;
     const top0 = timelineH(box.clientWidth) + 2;
     const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 28, { t: top0, r: 12, b: 28, l: 44 });
@@ -508,7 +512,7 @@
       lo = Math.max(0, Math.floor((lo - padV) * 50) / 50);
       hi = Math.ceil((hi + padV) * 50) / 50;
       const y = scale(lo, hi, bottom - 2, top + 2);
-      el("text", { class: "panel-title", x: f.x0, y: top - 9 }, f.svg).textContent = b.title;
+      el("text", { class: "panel-title", x: f.x0, y: top - (narrow ? 25 : 9) }, f.svg).textContent = b.title;
       el("rect", { x: medX0, y: top, width: medX1 - medX0, height: panelH }, f.svg).style.fill = "var(--band-meditation)";
       for (const v of ticks(lo, hi, 3)) {
         el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(v), y2: y(v) }, f.svg);
@@ -529,7 +533,18 @@
       lines.style.setProperty("--faint", faint(list.length));
       for (const d of list) el("path", { class: "line line-day", d: path(d.state[b.key]), "data-day": d.date, "data-raise": "" }, lines);
       const med = Array.from({ length: n }, (_, k) => median(list.map((d) => d.state[b.key][k])));
-      if (list.length > 2) el("path", { class: "line line-median", d: path(med) }, f.svg);
+      if (list.length > 1) el("path", { class: "line line-median", d: path(med) }, f.svg);
+
+      // The summary: the median day before, during (the mean of its minutes) and after.
+      const during = median(list.map((d) => {
+        const v = d.state[b.key].slice(1, n - 1).filter((q) => q != null);
+        return v.length ? v.reduce((a, q) => a + q, 0) / v.length : null;
+      }));
+      const stat = el("text", { class: "panel-stat", x: narrow ? f.x0 : f.x1, y: top - 9, "text-anchor": narrow ? "start" : "end" }, f.svg);
+      [["before", med[0]], ["during", during], ["after", med[n - 1]]].forEach(([name, v], i) => {
+        el("tspan", {}, stat).textContent = `${i ? "  →  " : ""}${name} `;
+        el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
+      });
       return { ...b, top, bottom, y, med };
     });
 
@@ -537,7 +552,7 @@
       const label = k === 0 ? "before" : k === n - 1 ? "after" : `${k}`;
       el("text", { x: x(slot(k)), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
     }
-    legend(document.getElementById("state-legend"), list.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: "median" }] : []);
+    legend(document.getElementById("state-legend"), medianKey(list.length));
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
@@ -564,8 +579,10 @@
         }
       }
       hoverIn(f.svg, near && near.date);
-      if (!near) return tip.hide();
-      tip.show(px, py, `${near.long} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-new)", value: pct(near.state[p.key][k]), label: p.key })));
+      // Near a day's line: that day, with the median beside it. Otherwise the median alone.
+      if (near) tip.show(px, py, `${near.long} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-new)", value: pct(near.state[p.key][k]), label: list.length > 1 ? `${p.key} · median ${pct(p.med[k])}` : p.key })));
+      else if (list.length > 1) tip.show(px, py, `Median of ${list.length} days · ${where(k)}`, panels.map((p) => ({ color: MEDIAN, value: pct(p.med[k]), label: p.key })));
+      else tip.hide();
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
