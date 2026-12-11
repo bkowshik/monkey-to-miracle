@@ -197,8 +197,18 @@
       const d = new Date(ms);
       return ms - ((d.getDay() + 6) % 7) * DAY_MS;
     };
-    const lastWeek = weekStart(last.ms);
-    const firstWeek = Math.min(weekStart(days[0].ms), lastWeek - 15 * 7 * DAY_MS);
+    // The journey starts on Dec 1, 2026 and the calendar shows four months ahead
+    // (Dec to Mar); it grows a month at a time once the sittings go past that.
+    const start = Math.min(new Date("2026-12-01T00:00").getTime(), days[0].ms);
+    const lastDay = new Date(last.ms);
+    const end = Math.max(
+      new Date("2027-03-31T00:00").getTime(),
+      new Date(lastDay.getFullYear(), lastDay.getMonth() + 1, 0).getTime()
+    );
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const firstWeek = weekStart(start);
+    const lastWeek = weekStart(end);
     const weeks = Math.round((lastWeek - firstWeek) / (7 * DAY_MS)) + 1;
     const labelW = 30;
     const width = Math.max(280, box.clientWidth);
@@ -214,23 +224,28 @@
     let labelEnd = -Infinity; // where the last month name ends, so names never collide
     for (let w = 0; w < weeks; w++) {
       const ms = firstWeek + w * 7 * DAY_MS;
-      const month = new Date(ms + 6 * DAY_MS).getMonth();
+      // A month is named over the week its first day falls in.
       const lx = f.x0 + w * (cell + gap);
-      if (month !== lastMonth) {
-        lastMonth = month;
-        if (lx >= labelEnd + 4 && lx < f.x1 - 20) {
-          el("text", { x: lx, y: 11 }, f.svg).textContent = new Date(ms + 6 * DAY_MS).toLocaleDateString("en", { month: "short" });
+      for (let r = 0; r < 7; r++) {
+        const day = new Date(ms + r * DAY_MS + DAY_MS / 2);
+        const t = ms + r * DAY_MS;
+        if (t < start - DAY_MS / 2 || t > end + DAY_MS / 2) continue;
+        if (day.getMonth() === lastMonth || (day.getDate() !== 1 && lastMonth !== -1)) continue;
+        lastMonth = day.getMonth();
+        if (lx >= labelEnd + 4) {
+          el("text", { x: lx, y: 11 }, f.svg).textContent = day.toLocaleDateString("en", { month: "short" });
           labelEnd = lx + 22;
         }
+        break;
       }
       for (let r = 0; r < 7; r++) {
         const dayMs = ms + r * DAY_MS;
-        if (dayMs > last.ms) break;
+        if (dayMs < start - DAY_MS / 2 || dayMs > end + DAY_MS / 2) continue;
         const iso = new Date(dayMs - new Date(dayMs).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         const d = byDate.get(iso);
         const x = f.x0 + w * (cell + gap);
         const y = f.y1 + r * (cell + gap);
-        const sq = el("rect", { x, y, width: cell, height: cell, rx: 2, class: `cal-cell ${d ? (d.ok ? "cal-ok" : "cal-flag") : "cal-none"}` }, f.svg);
+        const sq = el("rect", { x, y, width: cell, height: cell, rx: 2, class: `cal-cell ${d ? (d.ok ? "cal-ok" : "cal-flag") : dayMs > today + DAY_MS / 2 ? "cal-ahead" : "cal-none"}` }, f.svg);
         if (!d) continue;
         sq.dataset.day = d.date;
         const show = () => {
@@ -248,6 +263,7 @@
       { swatch: "cal-ok", label: "all checks pass" },
       { swatch: "cal-flag", label: "look again" },
       { swatch: "cal-none", label: "no sitting" },
+      { swatch: "cal-ahead", label: "ahead" },
     ]);
   }
 

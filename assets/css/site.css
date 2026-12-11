@@ -385,6 +385,7 @@ a { color: inherit; }
 /* Calendar of sittings, one square per day */
 .viz-chart .cal-cell { stroke: var(--background); stroke-width: 1; }
 .viz-chart .cal-none { fill: var(--muted); }
+.viz-chart .cal-ahead { fill: none; stroke: var(--border); stroke-width: 1; }
 .viz-chart .cal-ok { fill: var(--status-good); cursor: pointer; }
 .viz-chart .cal-flag { fill: var(--status-warn); cursor: pointer; }
 .viz-chart .cal-cell.is-hover { stroke: var(--foreground); stroke-width: 2; }
@@ -392,6 +393,7 @@ a { color: inherit; }
 .viz-legend .key-swatch.cal-ok { background: var(--status-good); }
 .viz-legend .key-swatch.cal-flag { background: var(--status-warn); }
 .viz-legend .key-swatch.cal-none { background: var(--muted); }
+.viz-legend .key-swatch.cal-ahead { box-shadow: inset 0 0 0 1px var(--border); }
 .viz-legend .key-strong { color: var(--foreground); font-weight: 600; }
 .viz-legend svg { flex: none; }
 
