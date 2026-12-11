@@ -234,6 +234,7 @@ a { color: inherit; }
   --day-pin: #d95a11;       /* the pinned or hovered day. Purple (--accent) is kept for the meditation. */
   --status-good: #0aac23;
   --status-warn: #fbb315;
+  --status-bad: #d63c3c;
   --grid: #e9e6dc;
   --axis: #c9c5b8;
   --band-open: color-mix(in srgb, var(--muted-foreground) 13%, transparent);
@@ -243,6 +244,7 @@ a { color: inherit; }
 @media (prefers-color-scheme: dark) {
   :root {
     --day-pin: #f58142;
+    --status-bad: #eb6263;
     --grid: #2e2d2a;
     --axis: #4a4843;
   }
@@ -263,6 +265,45 @@ a { color: inherit; }
 }
 
 .viz-figure { margin: 1.25rem 0 2rem; }
+
+/* The research table fills its wide figure; on a phone each row becomes a card, so the verdict stays in view. */
+.prose .research table { display: table; margin: 0; }
+.prose .research th:nth-child(1) { width: 34%; }
+.prose .research th:nth-child(2) { width: 48%; }
+
+/* Verdicts: a tinted pill with a coloured mark. The word stays in text ink, so colour is never the only cue. */
+.verdict {
+  --tone: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.6rem 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  color: var(--foreground);
+  font-family: var(--sans);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.verdict::before { content: "\2013"; font-weight: 700; color: color-mix(in srgb, var(--tone) 75%, var(--foreground)); }
+.verdict-yes { --tone: var(--status-good); }
+.verdict-yes::before { content: "\2713"; }
+.verdict-no { --tone: var(--status-bad); }
+.verdict-no::before { content: "\2715"; }
+.verdict-open { --tone: var(--status-warn); }
+.verdict-open::before { content: "?"; }
+.verdict-note { display: block; margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted-foreground); }
+.research .viz-legend { margin-bottom: 0.9rem; }
+@media (max-width: 40rem) {
+  .prose .research table, .prose .research tbody, .prose .research tr, .prose .research td { display: block; }
+  .prose .research thead { display: none; }
+  .prose .research tr { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+  .prose .research tr:last-child { border-bottom: 0; }
+  .prose .research td { border: 0; padding: 0.15rem 0; }
+  .prose .research td:nth-child(2) { color: var(--muted-foreground); }
+  .prose .research td:nth-child(3) { padding-top: 0.45rem; }
+  .prose .research .verdict-note { display: inline; margin-left: 0.4rem; }
+}
 
 .viz-figure figcaption {
   margin-top: 0.4rem;

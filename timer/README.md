@@ -9,7 +9,7 @@ One HTML page, nothing to install. It runs the 13:46 session from the [session t
 ## Use
 
 1. Open `index.html` in a browser and press **Test sound** to check the volume.
-2. Start the EEG recording (I press Record in Chords-Web), then press **Start**.
+2. Start the EEG recording ([setup](../docs/start-recording.md)), then press **Start**.
 3. Follow the cues. Keep the window visible: browsers slow timers in hidden tabs. The page keeps the screen awake where the browser allows it.
 4. When it says so, stop the recording and press **Download log**.
 
