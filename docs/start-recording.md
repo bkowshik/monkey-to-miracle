@@ -75,7 +75,12 @@ Filters are saved into the file. Keep them the same every session.
 
 ## The file
 
-- Columns: `Counter`, `Channel1`. 500 rows per second, about 413,000 per session.
+- Columns: `Counter`, `Channel1`, `Channel2`, `Channel3`. Only `Channel1` is wired; the other two read close to zero. 500 rows per second, about 415,000 per session.
+- Each value is the 12-bit ADC reading scaled by 2 / 4096. Multiply by 2048 to get ADC counts back.
+- No µV. Converting needs the amplifier gain and the ADC full-scale voltage, and Upside Down Labs publishes neither, nor the schematic (checked December 2026: docs, PDF manual, firmware).
+- So work in relative numbers: shares of power, ratios, frequencies. The unknown gain cancels in them. A threshold in counts, like `BAD_PTP = 400`, holds only for this board, firmware and filter settings.
+- To get µV later: ask Upside Down Labs for the gain, or record a sine of known µV through a voltage divider and read off counts per µV.
+- The filters from step 4 are applied before saving: a 45 Hz low-pass with the DC offset removed, and a 50 Hz notch.
 - `Counter` goes up by 1 and wraps at 255. A jump means dropped samples.
 
 ## Fixes
