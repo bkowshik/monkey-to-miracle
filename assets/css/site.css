@@ -337,7 +337,6 @@ a { color: inherit; }
 .viz-tip .tip-title { margin-bottom: 0.3rem; color: var(--foreground); font-weight: 600; }
 .viz-tip .tip-row { display: flex; align-items: center; gap: 0.45rem; }
 .viz-tip .tip-key { width: 0.9rem; height: 2px; border-radius: 1px; flex: none; }
-.viz-tip .tip-hint { margin-top: 0.35rem; color: var(--muted-foreground); font-size: 0.72rem; }
 .viz-tip .tip-key-dash { background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 4px, transparent 4px 7px) !important; }
 .viz-tip .tip-value { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2.8rem; }
 

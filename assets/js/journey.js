@@ -122,7 +122,7 @@
     if (!tip) tip = html("div", "viz-tip", null, container);
     tip.hidden = true;
     return {
-      show(px, py, title, rows, hint) {
+      show(px, py, title, rows) {
         tip.replaceChildren();
         html("div", "tip-title", title, tip);
         for (const r of rows) {
@@ -133,7 +133,6 @@
           html("span", "tip-value", r.value, row);
           html("span", "", r.label, row);
         }
-        if (hint) html("div", "tip-hint", hint, tip);
         tip.hidden = false;
         const tw = tip.offsetWidth;
         let left = px + 14;
@@ -206,7 +205,6 @@
     onPin.forEach((f) => f(pinned && byDate.get(pinned)));
   }
 
-  const hint = (d) => (d && d.date === pinned ? "Click to unpin" : "Click to pin this day");
 
   // Hover only marks the day inside the chart under the pointer.
   function hoverIn(svg, date) {
@@ -279,7 +277,7 @@
         sq.dataset.day = d.date;
         const show = () => {
           hoverIn(f.svg, d.date);
-          tip.show(x + cell, y + cell / 2, d.long, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })), hint(d));
+          tip.show(x + cell, y + cell / 2, d.long, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })));
         };
         sq.addEventListener("pointerenter", show);
         sq.addEventListener("pointerleave", () => {
@@ -357,7 +355,7 @@
       const rows = [{ color: "var(--day-new)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
       const med = opts.median(k);
       if (days.length > 2 && med != null) rows.push({ dash: true, value: opts.fmt(med), label: "median" });
-      tip.show(px, py, near.long, rows, hint(near));
+      tip.show(px, py, near.long, rows);
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
@@ -461,7 +459,7 @@
       near = list[r];
       const t = Math.max(0, Math.min(X_MAX - 1, x.invert(px)));
       hoverIn(f.svg, near.date);
-      tip.show(px, f.y1 + (r + 0.5) * rowH, near.long, [{ color: "var(--day-new)", value: pct(shareAt(near, t)), label: `${mmss(t)} · ${blockAt(t)}` }], hint(near));
+      tip.show(px, f.y1 + (r + 0.5) * rowH, near.long, [{ color: "var(--day-new)", value: pct(shareAt(near, t)), label: `${mmss(t)} · ${blockAt(t)}` }]);
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
@@ -537,7 +535,7 @@
       cross.setAttribute("x2", x(near.ms));
       cross.setAttribute("visibility", "visible");
       hoverIn(f.svg, near.date);
-      tip.show(x(near.ms), f.y1 + 40, near.long, o.tip(near), hint(near));
+      tip.show(x(near.ms), f.y1 + 40, near.long, o.tip(near));
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
