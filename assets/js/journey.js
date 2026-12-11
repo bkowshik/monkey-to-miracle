@@ -1,10 +1,8 @@
 // Journey charts: reads the summary Jekyll inlines from _data/journey.json
 // (written by scripts/journey.py) and draws every chart as plain SVG.
 //
-// Built for many days: every chart shows all sessions in the range (all of
-// them by default). Per-session curves are drawn faint behind the selected
-// session; everything else is one mark per session on a date axis, or one row
-// or column per session.
+// Every chart shows every day. Nothing is selected: hovering a day anywhere
+// highlights that day in every chart, and its date and numbers show beside it.
 (() => {
   "use strict";
 
@@ -16,9 +14,10 @@
   } catch (e) {
     return;
   }
-  const all = (data.days || []).slice().sort((a, b) => a.date.localeCompare(b.date));
-  if (!all.length) return;
-  document.getElementById("journey").hidden = false;
+  const days = (data.days || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  if (!days.length) return;
+  const root = document.getElementById("journey");
+  root.hidden = false;
 
   const NS = "http://www.w3.org/2000/svg";
   const DAY_MS = 86400000;
@@ -29,33 +28,25 @@
   const END = CUE["End of meditation"];
   const OPEN = CUE["Open your eyes"];
   const X_MAX = 840;
-  const STEP = all[0].alpha.step_s; // seconds per point of the alpha curve
-  const HEAT_MAX = 0.6; // alpha share drawn darkest
+  const STEP = days[0].alpha.step_s; // seconds per point of the alpha curve
+  const HEAT_MAX = 0.6; // alpha share drawn strongest
 
   const CHECKS = [
-    { key: "reactivity", label: "1 · Alpha reacts", short: "Alpha", value: (c) => `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}`, rule: () => `both ≥ ${T.reactivity_min}×, start · end` },
-    { key: "baseline", label: "2 · Rhythm holds", short: "Rhythm", value: (c) => `${c.baseline.alpha_centre_hz ?? "–"} Hz`, rule: (c) => `within ${T.centre_band_hz} Hz of ${c.baseline.median_centre_hz} Hz` },
-    { key: "timing", label: "3 · Timing holds", short: "Timing", value: (c) => `${signed(c.timing.drift_s)} s · blinks ${times(c.timing.blink_ratio)}`, rule: () => `within ± ${T.timing_s} s; blinks ≥ ${T.blink_ratio_min}×` },
+    { key: "reactivity", label: "Alpha reacts", value: (c) => `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}` },
+    { key: "baseline", label: "Rhythm holds", value: (c) => `${c.baseline.alpha_centre_hz ?? "–"} Hz` },
+    { key: "timing", label: "Timing holds", value: (c) => `${signed(c.timing.drift_s)} s · blinks ${times(c.timing.blink_ratio)}` },
   ];
 
-  for (const d of all) {
+  for (const d of days) {
     const dt = new Date(`${d.date}T00:00`);
     d.ms = dt.getTime();
+    d.dow = (dt.getDay() + 6) % 7; // Monday = 0
     d.label = dt.toLocaleDateString("en", { month: "short", day: "numeric" });
     d.long = dt.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
     d.ok = CHECKS.every((c) => d.checks[c.key].ok);
   }
-  const byDate = new Map(all.map((d) => [d.date, d]));
-  const last = all[all.length - 1];
-
-  const state = { range: "all", day: last.date, align: "eyes" };
-
-  function range() {
-    if (state.range === "all") return all;
-    const from = last.ms - (Number(state.range) - 1) * DAY_MS;
-    return all.filter((d) => d.ms >= from);
-  }
-  const selected = () => byDate.get(state.day);
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const last = days[days.length - 1];
 
   // ---------- helpers ----------
 
@@ -97,14 +88,10 @@
     return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
   }
 
-  const pct = (v, digits = 0) => (v == null ? "–" : `${(v * 100).toFixed(digits)}%`);
+  const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)}%`);
   const times = (v) => (v == null ? "–" : `${v.toFixed(1)}×`);
   const signed = (v) => (v == null ? "–" : v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "±0");
-  const mmss = (s) => {
-    const sign = s < 0 ? "−" : "";
-    s = Math.abs(Math.round(s));
-    return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  };
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   const textWidth = (s, px = 10.5) => s.length * px * 0.55;
 
   function frame(container, height, m) {
@@ -112,7 +99,7 @@
     const width = Math.max(280, container.clientWidth);
     const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
     container.prepend(svg);
-    return { svg, width, height, m, x0: m.l, x1: width - m.r, y0: height - m.b, y1: m.t };
+    return { svg, width, height, x0: m.l, x1: width - m.r, y0: height - m.b, y1: m.t };
   }
 
   function gridY(f, y, values, fmt) {
@@ -124,9 +111,9 @@
     el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: f.y0, y2: f.y0 }, f.svg);
   }
 
-  function pointerX(f, e) {
+  function pointer(f, e) {
     const r = f.svg.getBoundingClientRect();
-    return ((e.clientX - r.left) / r.width) * f.width;
+    return [((e.clientX - r.left) / r.width) * f.width, ((e.clientY - r.top) / r.height) * f.height];
   }
 
   // One tooltip per chart; rows are built with textContent, never innerHTML.
@@ -140,17 +127,16 @@
         html("div", "tip-title", title, tip);
         for (const r of rows) {
           const row = html("div", "tip-row", null, tip);
-          const key = html("span", `tip-key${r.dash ? " tip-key-dash" : ""}`, null, row);
+          const key = html("span", "tip-key", null, row);
           if (r.color) key.style.background = r.color;
           else key.style.visibility = "hidden";
           html("span", "tip-value", r.value, row);
           html("span", "", r.label, row);
         }
         tip.hidden = false;
-        const cw = container.clientWidth;
         const tw = tip.offsetWidth;
         let left = px + 14;
-        if (left + tw > cw) left = px - tw - 14;
+        if (left + tw > container.clientWidth) left = px - tw - 14;
         tip.style.left = `${Math.max(0, left)}px`;
         tip.style.top = `${Math.max(0, py - tip.offsetHeight / 2)}px`;
       },
@@ -160,229 +146,112 @@
     };
   }
 
-  function legend(id, items) {
-    const target = document.getElementById(id);
+  // A legend line: each item is a short key and its text.
+  function legend(target, items) {
     target.replaceChildren();
     for (const it of items) {
-      const item = html("span", "key-item", null, target);
-      if (it.gradient) {
+      const item = html("span", `key-item${it.strong ? " key-strong" : ""}`, null, target);
+      if (it.swatch) {
+        const sw = html("span", `key-swatch ${it.swatch}`, null, item);
+        sw.setAttribute("aria-hidden", "true");
+      } else if (it.gradient) {
         html("span", "key-gradient", null, item);
+      } else if (it.shape) {
+        marker(el("svg", { width: 14, height: 14, viewBox: "0 0 14 14" }, item), it.shape, 7, 7, 4.5, it.color);
       } else {
-        const key = html("span", `key-line${it.dash ? " key-dash" : ""}${it.faint ? " key-faint" : ""}`, null, item);
-        key.style.setProperty("--key", it.color);
+        html("span", `key-line${it.dash ? " key-dash" : ""}${it.faint ? " key-faint" : ""}`, null, item).style.setProperty("--key", it.color);
       }
       item.append(it.label);
     }
   }
 
-  // ---------- the date axis shared by the per-session charts ----------
-
-  function dateScale(list, x0, x1) {
-    const pad = list.length > 1 ? Math.max(0.5 * DAY_MS, (list[list.length - 1].ms - list[0].ms) * 0.02) : DAY_MS;
-    return scale(list[0].ms - pad, list[list.length - 1].ms + pad, x0, x1);
-  }
-
-  function dateAxis(f, x, list) {
-    const pxPerDay = Math.abs(x(DAY_MS) - x(0)) || Infinity;
-    const step = [1, 2, 7, 14, 28, 56].find((s) => s * pxPerDay >= 64) || 56;
-    for (let ms = last.ms; ms >= list[0].ms - DAY_MS / 2; ms -= step * DAY_MS) {
-      const px = x(ms);
-      if (px < f.x0 - 1) break;
-      el("line", { class: "axis", x1: px, x2: px, y1: f.y0, y2: f.y0 + 4 }, f.svg);
-      el("text", { x: px, y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = new Date(ms).toLocaleDateString("en", { month: "short", day: "numeric" });
-    }
-  }
-
-  function nearest(list, x, px) {
-    let best = list[0];
-    for (const d of list) if (Math.abs(x(d.ms) - px) < Math.abs(x(best.ms) - px)) best = d;
-    return best;
-  }
-
-  function select(date) {
-    if (!byDate.has(date)) return;
-    state.day = date;
-    renderAll();
-  }
-
-  function marker(parent, shape, cx, cy, size, color, cls) {
+  function marker(parent, shape, cx, cy, size, color, attrs) {
     const m =
       shape === "circle"
-        ? el("circle", { cx, cy, r: size, class: cls }, parent)
-        : el("path", { d: `M${cx},${cy - size * 1.25}L${cx + size * 1.25},${cy}L${cx},${cy + size * 1.25}L${cx - size * 1.25},${cy}Z`, class: cls }, parent);
+        ? el("circle", { cx, cy, r: size, ...attrs }, parent)
+        : el("path", { d: `M${cx},${cy - size * 1.25}L${cx + size * 1.25},${cy}L${cx},${cy + size * 1.25}L${cx - size * 1.25},${cy}Z`, ...attrs }, parent);
     m.style.fill = color;
     return m;
   }
 
-  // A chart with one mark per session on the date axis: lines, a pass band or line, a selected-day rule.
-  function overDays(id, o) {
-    const box = document.getElementById(id);
-    const list = range();
-    const f = frame(box, o.height || 220, { t: 14, r: o.refLabel ? 52 : 16, b: 28, l: 52 });
-    const x = dateScale(list, f.x0, f.x1);
-    const [lo, hi] = o.domain(list);
-    const y = scale(lo, hi, f.y0, f.y1);
+  // ---------- hover: one day lit up in every chart ----------
 
-    if (o.band) {
-      const [b0, b1] = o.band;
-      el("rect", { x: f.x0, y: y(b1), width: f.x1 - f.x0, height: y(b0) - y(b1) }, f.svg).style.fill = "var(--band-open)";
-    }
-    gridY(f, y, ticks(lo, hi, 4), o.fmt);
-    if (o.ref != null) {
-      el("line", { class: "threshold", x1: f.x0, x2: f.x1, y1: y(o.ref), y2: y(o.ref) }, f.svg);
-      if (o.refLabel) el("text", { x: f.x1 + 6, y: y(o.ref) + 3.5 }, f.svg).textContent = o.refLabel;
-    }
-    dateAxis(f, x, list);
+  const lit = { date: null };
+  function highlight(date) {
+    if (lit.date === date) return;
+    lit.date = date;
+    root.querySelectorAll(".is-hover").forEach((n) => n.classList.remove("is-hover"));
+    root.classList.toggle("has-hover", date != null);
+    if (date == null) return;
+    root.querySelectorAll(`[data-day="${date}"]`).forEach((n) => {
+      n.classList.add("is-hover");
+      if (n.dataset.raise != null) n.parentNode.appendChild(n); // draw it on top
+    });
+  }
 
-    const sel = selected();
-    if (list.includes(sel)) el("line", { class: "selected-rule", x1: x(sel.ms), x2: x(sel.ms), y1: f.y1, y2: f.y0 }, f.svg);
+  // ---------- calendar: one square per day, like a contribution graph ----------
 
-    const dense = list.length > 40;
-    for (const s of o.series) {
-      const pts = list.map((d) => [d, s.get(d)]).filter((p) => p[1] != null);
-      if (pts.length > 1) {
-        const line = el("path", { class: "line line-thin", d: pts.map((p, i) => `${i ? "L" : "M"}${x(p[0].ms).toFixed(1)},${y(p[1]).toFixed(1)}`).join("") }, f.svg);
-        line.style.stroke = s.color;
-      }
-      for (const [d, v] of pts) {
-        const size = d === sel ? 5.5 : dense ? 2.75 : 4.5;
-        const cx = x(d.ms) + (dense ? 0 : s.nudge || 0);
-        marker(f.svg, s.shape || "circle", cx, y(Math.max(lo, Math.min(hi, v))), size, s.color, "mark");
-      }
-    }
-
-    const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
+  function calendarChart() {
+    const box = document.getElementById("chart-calendar");
+    const weekStart = (ms) => {
+      const d = new Date(ms);
+      return ms - ((d.getDay() + 6) % 7) * DAY_MS;
+    };
+    const lastWeek = weekStart(last.ms);
+    const firstWeek = Math.min(weekStart(days[0].ms), lastWeek - 15 * 7 * DAY_MS);
+    const weeks = Math.round((lastWeek - firstWeek) / (7 * DAY_MS)) + 1;
+    const labelW = 30;
+    const width = Math.max(280, box.clientWidth);
+    const cell = Math.max(6, Math.min(16, Math.floor((width - labelW) / weeks) - 3));
+    const gap = cell >= 10 ? 3 : 2;
+    const f = frame(box, 18 + 7 * (cell + gap), { t: 18, r: 0, b: 0, l: labelW });
     const tip = tooltip(box);
-    const hit = el("rect", { class: "hit hit-pointer", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
-    hit.addEventListener("pointermove", (e) => {
-      const d = nearest(list, x, pointerX(f, e));
-      cross.setAttribute("x1", x(d.ms));
-      cross.setAttribute("x2", x(d.ms));
-      cross.setAttribute("visibility", "visible");
-      tip.show(x(d.ms), f.y1 + 40, d.long, o.tip(d));
-    });
-    hit.addEventListener("pointerleave", () => {
-      cross.setAttribute("visibility", "hidden");
-      tip.hide();
-    });
-    hit.addEventListener("click", (e) => select(nearest(list, x, pointerX(f, e)).date));
-  }
 
-  // ---------- controls ----------
-
-  function syncControls() {
-    const list = range();
-    if (!list.includes(selected())) state.day = list[list.length - 1].date;
-    document.querySelectorAll("#range-toggle button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === state.range)));
-    document.querySelectorAll("#align-toggle button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.align === state.align)));
-    const sel = document.getElementById("day-select");
-    sel.replaceChildren();
-    for (const d of list.slice().reverse()) {
-      const opt = html("option", "", `${d.long}${d.ok ? "" : " · look again"}`, sel);
-      opt.value = d.date;
+    ["Mon", "", "Wed", "", "Fri", "", ""].forEach((name, r) => {
+      if (name) el("text", { x: 0, y: f.y1 + r * (cell + gap) + cell - 1 }, f.svg).textContent = name;
+    });
+    let lastMonth = -1;
+    let labelEnd = -Infinity; // where the last month name ends, so names never collide
+    for (let w = 0; w < weeks; w++) {
+      const ms = firstWeek + w * 7 * DAY_MS;
+      const month = new Date(ms + 6 * DAY_MS).getMonth();
+      const lx = f.x0 + w * (cell + gap);
+      if (month !== lastMonth) {
+        lastMonth = month;
+        if (lx >= labelEnd + 4 && lx < f.x1 - 20) {
+          el("text", { x: lx, y: 11 }, f.svg).textContent = new Date(ms + 6 * DAY_MS).toLocaleDateString("en", { month: "short" });
+          labelEnd = lx + 22;
+        }
+      }
+      for (let r = 0; r < 7; r++) {
+        const dayMs = ms + r * DAY_MS;
+        if (dayMs > last.ms) break;
+        const iso = new Date(dayMs - new Date(dayMs).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const d = byDate.get(iso);
+        const x = f.x0 + w * (cell + gap);
+        const y = f.y1 + r * (cell + gap);
+        const sq = el("rect", { x, y, width: cell, height: cell, rx: 2, class: `cal-cell ${d ? (d.ok ? "cal-ok" : "cal-flag") : "cal-none"}` }, f.svg);
+        if (!d) continue;
+        sq.dataset.day = d.date;
+        const show = () => {
+          highlight(d.date);
+          tip.show(x + cell, y + cell / 2, d.long, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })));
+        };
+        sq.addEventListener("pointerenter", show);
+        sq.addEventListener("pointerleave", () => {
+          highlight(null);
+          tip.hide();
+        });
+      }
     }
-    sel.value = state.day;
-    const i = list.indexOf(selected());
-    document.getElementById("day-prev").disabled = i <= 0;
-    document.getElementById("day-next").disabled = i >= list.length - 1;
+    legend(document.getElementById("calendar-legend"), [
+      { swatch: "cal-ok", label: "all checks pass" },
+      { swatch: "cal-flag", label: "look again" },
+      { swatch: "cal-none", label: "no sitting" },
+    ]);
   }
 
-  function step(delta) {
-    const list = range();
-    const i = list.indexOf(selected()) + delta;
-    if (i >= 0 && i < list.length) select(list[i].date);
-  }
-
-  document.querySelectorAll("#range-toggle button").forEach((b) =>
-    b.addEventListener("click", () => {
-      state.range = b.dataset.range;
-      renderAll();
-    }),
-  );
-  document.querySelectorAll("#align-toggle button").forEach((b) =>
-    b.addEventListener("click", () => {
-      state.align = b.dataset.align;
-      syncControls();
-      alphaChart();
-      heatChart();
-    }),
-  );
-  document.getElementById("day-select").addEventListener("change", (e) => select(e.target.value));
-  document.getElementById("day-prev").addEventListener("click", () => step(-1));
-  document.getElementById("day-next").addEventListener("click", () => step(1));
-
-  // ---------- trust: one column per session, one row per check ----------
-
-  function stripChart() {
-    const box = document.getElementById("chart-strip");
-    const list = range();
-    const narrow = box.clientWidth < 560;
-    const rowH = 22;
-    const f = frame(box, 14 + CHECKS.length * rowH + 26, { t: 8, r: 58, b: 26, l: narrow ? 70 : 140 });
-    const cw = (f.x1 - f.x0) / list.length;
-    const gap = cw > 8 ? 2 : cw > 4 ? 1 : 0;
-    const sel = selected();
-    CHECKS.forEach((c, k) => {
-      const y = f.y1 + k * rowH;
-      el("text", { class: "row-label", x: f.x0 - 10, y: y + rowH / 2 + 2, "text-anchor": "end" }, f.svg).textContent = narrow ? c.short : c.label;
-      list.forEach((d, i) => {
-        const ok = d.checks[c.key].ok;
-        const r = el("rect", { x: f.x0 + i * cw + gap / 2, y: y + 3, width: Math.max(1, cw - gap), height: rowH - 6, rx: cw > 8 ? 2 : 0 }, f.svg);
-        r.style.fill = ok ? "var(--status-good)" : "var(--status-warn)";
-        if (!ok && cw >= 12) el("text", { class: "cell-glyph", x: f.x0 + (i + 0.5) * cw, y: y + rowH / 2 + 3.5, "text-anchor": "middle" }, f.svg).textContent = "!";
-      });
-      const pass = list.filter((d) => d.checks[c.key].ok).length;
-      el("text", { class: "row-value", x: f.x1 + 8, y: y + rowH / 2 + 4 }, f.svg).textContent = `${pass}/${list.length}`;
-    });
-    const si = list.indexOf(sel);
-    if (si >= 0) el("rect", { class: "selected-box", x: f.x0 + si * cw - 1, y: f.y1, width: cw + 2, height: CHECKS.length * rowH }, f.svg);
-    // Dates under the first, the selected and the last column, when they fit.
-    const labels = [[si, sel], [0, list[0]], [list.length - 1, list[list.length - 1]]].filter((l) => l[0] >= 0);
-    const placed = [];
-    for (const [i, d] of labels) {
-      const cx = f.x0 + (i + 0.5) * cw;
-      if (placed.some((p) => Math.abs(p - cx) < 56)) continue;
-      placed.push(cx);
-      const anchor = d === sel ? "middle" : i === 0 ? "start" : "end";
-      const t = el("text", { x: anchor === "start" ? f.x0 : anchor === "end" ? f.x1 : Math.max(f.x0 + 20, Math.min(f.x1 - 20, cx)), y: f.y0 + 16, "text-anchor": anchor }, f.svg);
-      t.textContent = d.label;
-      if (d === sel) t.classList.add("selected-label");
-    }
-
-    const tip = tooltip(box);
-    const hit = el("rect", { class: "hit hit-pointer", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: CHECKS.length * rowH }, f.svg);
-    const at = (e) => list[Math.max(0, Math.min(list.length - 1, Math.floor((pointerX(f, e) - f.x0) / cw)))];
-    hit.addEventListener("pointermove", (e) => {
-      const d = at(e);
-      tip.show(f.x0 + (list.indexOf(d) + 0.5) * cw, f.y1 + 30, d.long, CHECKS.map((c) => ({ value: d.checks[c.key].ok ? "✓ pass" : "! look again", label: `${c.short}: ${c.value(d.checks)}` })));
-    });
-    hit.addEventListener("pointerleave", tip.hide);
-    hit.addEventListener("click", (e) => select(at(e).date));
-  }
-
-  function status(ok, value) {
-    const cell = html("span", `status ${ok == null ? "status-none" : ok ? "status-ok" : "status-flag"}`);
-    const icon = html("span", "status-icon", ok == null ? "–" : ok ? "✓" : "!", cell);
-    icon.setAttribute("aria-hidden", "true");
-    html("span", "", value, cell);
-    html("span", "status-note", ok == null ? "no data" : ok ? "pass" : "look again", cell);
-    return cell;
-  }
-
-  function statusTable() {
-    const d = selected();
-    document.getElementById("status-day").textContent = d.long;
-    const body = document.querySelector("#status-table tbody");
-    body.replaceChildren();
-    for (const c of CHECKS) {
-      const tr = html("tr", "", null, body);
-      html("td", "", c.label, tr);
-      html("td", "", null, tr).append(status(d.checks[c.key].ok, c.value(d.checks)));
-      html("td", "status-note", c.rule(d.checks), tr);
-    }
-  }
-
-  // ---------- alpha through the session ----------
+  // ---------- alpha through the sitting ----------
 
   const TIMER_BLOCKS = [
     { from: 0, to: CLOSE, label: "eyes open", fill: "var(--band-open)" },
@@ -398,35 +267,66 @@
     return b ? b.label : "";
   }
 
-  const shift = (d) => (state.align === "eyes" ? d.offset_s || 0 : 0);
-  const shareAt = (d, t) => d.alpha.share[Math.floor((t + shift(d)) / STEP)] ?? null;
-  const unit = () => (state.align === "eyes" ? "min on the timer" : "min since the start");
+  // Every day is lined up on its eyes closing, so the blocks match the timer.
+  const shareAt = (d, t) => d.alpha.share[Math.floor((t + (d.offset_s || 0)) / STEP)] ?? null;
 
-  function minuteAxis(f, x, narrow, label) {
-    const unitW = textWidth(label, 11) + 12;
+  function minuteAxis(f, x, narrow) {
+    const label = "min";
     for (const m of ticks(0, X_MAX / 60, narrow ? 5 : 8)) {
-      if (x(m * 60) > f.x1 - unitW) continue;
+      if (x(m * 60) > f.x1 - 24) continue;
       el("text", { x: x(m * 60), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = `${m}`;
     }
     el("text", { x: f.x1, y: f.y0 + 18, "text-anchor": "end" }, f.svg).textContent = label;
   }
 
-  // Faint lines get fainter as sessions add up, so 100 of them read as a cloud, not a tangle.
-  const faint = (n) => (n > 60 ? 0.1 : n > 20 ? 0.16 : n > 5 ? 0.28 : 0.45);
+  // Lines get fainter as days add up, so 100 of them read as a cloud, not a tangle.
+  const faint = (n) => (n > 60 ? 0.1 : n > 20 ? 0.18 : n > 5 ? 0.35 : 0.7);
 
-  function contextLegend(id, list, sel, others) {
-    legend(id, [
-      { color: "var(--day-new)", label: sel.long },
-      ...(list.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: `median of ${list.length} days` }] : []),
-      ...(others.length ? [{ color: "var(--muted-foreground)", faint: true, label: others.length === 1 ? "the other day" : `each of the other ${others.length}` }] : []),
-    ]);
+  // The readout above a many-line chart: the median by default, the hovered day while hovering.
+  function readout(target, d, value, med) {
+    const items = [];
+    if (d) items.push({ color: "var(--day-new)", strong: true, label: `${d.long} · ${value}` });
+    else items.push({ color: "var(--muted-foreground)", faint: true, label: days.length === 1 ? "one line per day" : `one line per day, ${days.length} days` });
+    if (days.length > 2) items.push({ color: "var(--muted-foreground)", dash: true, label: med == null ? "median" : `median ${med}` });
+    legend(target, items);
+  }
+
+  // Shared hover for the two many-line charts: lights the line nearest the pointer.
+  function lineHover(f, box, legendEl, opts) {
+    const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
+    const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
+    const reset = () => {
+      cross.setAttribute("visibility", "hidden");
+      highlight(null);
+      readout(legendEl, null);
+    };
+    hit.addEventListener("pointermove", (e) => {
+      const [px, py] = pointer(f, e);
+      const k = opts.index(px);
+      const cx = opts.x(k);
+      cross.setAttribute("x1", cx);
+      cross.setAttribute("x2", cx);
+      cross.setAttribute("visibility", "visible");
+      let best = null;
+      let dist = 28;
+      for (const d of days) {
+        const v = opts.value(d, k);
+        if (v == null) continue;
+        const gap = Math.abs(opts.y(v) - py);
+        if (gap < dist) {
+          dist = gap;
+          best = d;
+        }
+      }
+      highlight(best ? best.date : null);
+      readout(legendEl, best, best ? opts.fmt(opts.value(best, k), k) : null, opts.median(k));
+    });
+    hit.addEventListener("pointerleave", reset);
+    readout(legendEl, null);
   }
 
   function alphaChart() {
     const box = document.getElementById("chart-alpha");
-    const list = range();
-    const sel = selected();
-    const others = list.filter((d) => d !== sel);
     const narrow = box.clientWidth < 520;
     const f = frame(box, narrow ? 250 : 320, { t: 26, r: 10, b: 30, l: 40 });
     const x = scale(0, X_MAX, f.x0, f.x1);
@@ -437,77 +337,50 @@
       if (b.fill) el("rect", { x: x0, y: f.y1, width: x1 - x0, height: f.y0 - f.y1 }, f.svg).style.fill = b.fill;
       if (textWidth(b.label) < x1 - x0 - 6) el("text", { class: "band-label", x: (x0 + x1) / 2, y: f.y1 - 9, "text-anchor": "middle" }, f.svg).textContent = b.label;
     }
-    gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], (v) => pct(v));
-    minuteAxis(f, x, narrow, unit());
+    gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
+    minuteAxis(f, x, narrow);
 
-    const path = (d) => {
+    const grid = Array.from({ length: Math.floor(X_MAX / STEP) }, (_, k) => (k + 0.5) * STEP);
+    const path = (vals) => {
       let p = "";
       let pen = false;
-      d.alpha.share.forEach((v, i) => {
-        const t = (i + 0.5) * STEP - shift(d);
-        if (v == null || t < 0 || t > X_MAX) return (pen = false);
-        p += `${pen ? "L" : "M"}${x(t).toFixed(1)},${y(Math.min(0.8, v)).toFixed(1)}`;
+      vals.forEach((v, k) => {
+        if (v == null) return (pen = false);
+        p += `${pen ? "L" : "M"}${x(grid[k]).toFixed(1)},${y(Math.min(0.8, v)).toFixed(1)}`;
         pen = true;
       });
       return p;
     };
-    const g = el("g", { opacity: faint(others.length) }, f.svg);
-    for (const d of others) el("path", { class: "line line-context", d: path(d) }, g);
+    const lines = el("g", {}, f.svg);
+    lines.style.setProperty("--faint", faint(days.length));
+    for (const d of days) el("path", { class: "line line-day", d: path(grid.map((t) => shareAt(d, t))), "data-day": d.date, "data-raise": "" }, lines);
+    const med = grid.map((t) => median(days.map((d) => shareAt(d, t))));
+    if (days.length > 2) el("path", { class: "line line-median", d: path(med) }, f.svg);
 
-    // Median of every session in the range, on a common 15 s grid.
-    const grid = Array.from({ length: Math.floor(X_MAX / STEP) }, (_, k) => (k + 0.5) * STEP);
-    const med = grid.map((t) => median(list.map((d) => shareAt(d, t))));
-    if (list.length > 2) {
-      el("path", { class: "line line-median", d: grid.map((t, k) => (med[k] == null ? "" : `${k && med[k - 1] != null ? "L" : "M"}${x(t).toFixed(1)},${y(med[k]).toFixed(1)}`)).join("") }, f.svg);
-    }
-    el("path", { class: "line line-selected", d: path(sel) }, f.svg);
-    contextLegend("alpha-legend", list, sel, others);
-
-    const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
-    const dot = el("circle", { r: 4, class: "mark", visibility: "hidden" }, f.svg);
-    dot.style.fill = "var(--day-new)";
-    const tip = tooltip(box);
-    const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
-    hit.addEventListener("pointermove", (e) => {
-      const t = Math.max(0, Math.min(X_MAX - 1, x.invert(pointerX(f, e))));
-      const k = Math.min(grid.length - 1, Math.floor(t / STEP));
-      const px = x(grid[k]);
-      cross.setAttribute("x1", px);
-      cross.setAttribute("x2", px);
-      cross.setAttribute("visibility", "visible");
-      const v = shareAt(sel, grid[k]);
-      if (v != null) {
-        dot.setAttribute("cx", px);
-        dot.setAttribute("cy", y(Math.min(0.8, v)));
-      }
-      dot.setAttribute("visibility", v == null ? "hidden" : "visible");
-      const rows = [{ color: "var(--day-new)", value: pct(v), label: sel.label }];
-      if (list.length > 2) rows.push({ color: "var(--muted-foreground)", dash: true, value: pct(med[k]), label: "median" });
-      tip.show(px, f.y1 + 60, `${mmss(grid[k])} · ${blockAt(grid[k])}`, rows);
-    });
-    hit.addEventListener("pointerleave", () => {
-      cross.setAttribute("visibility", "hidden");
-      dot.setAttribute("visibility", "hidden");
-      tip.hide();
+    lineHover(f, box, document.getElementById("alpha-legend"), {
+      index: (px) => Math.max(0, Math.min(grid.length - 1, Math.floor(x.invert(px) / STEP))),
+      x: (k) => x(grid[k]),
+      y: (v) => y(Math.min(0.8, v)),
+      value: (d, k) => shareAt(d, grid[k]),
+      fmt: (v, k) => `${pct(v)} at ${mmss(grid[k])}, ${blockAt(grid[k])}`,
+      median: (k) => (med[k] == null ? null : pct(med[k])),
     });
   }
 
-  // Every session as one row, newest on top; colour is alpha share.
+  // Every day as one row, newest on top; colour is alpha share.
   function heatChart() {
     const box = document.getElementById("chart-heat");
-    const list = range().slice().reverse();
+    const list = days.slice().reverse();
     const narrow = box.clientWidth < 520;
     const rowH = list.length <= 20 ? 14 : Math.max(3, Math.min(14, Math.floor(480 / list.length)));
-    const m = { t: 22, r: 10, b: 30, l: 56 };
-    const f = frame(box, m.t + m.b + list.length * rowH, m);
+    const f = frame(box, 22 + 30 + list.length * rowH, { t: 22, r: 10, b: 30, l: 56 });
     const x = scale(0, X_MAX, f.x0, f.x1);
     const binW = x(STEP) - x(0);
-    const sel = selected();
 
     list.forEach((d, r) => {
       const y = f.y1 + r * rowH;
       d.alpha.share.forEach((v, i) => {
-        const t = i * STEP - shift(d);
+        const t = i * STEP - (d.offset_s || 0);
         if (v == null || t + STEP < 0 || t > X_MAX) return;
         const x0 = Math.max(f.x0, x(t));
         const w = Math.min(f.x1, x(t) + binW) - x0;
@@ -519,38 +392,85 @@
     for (const c of [CLOSE, PLAY, END, OPEN]) el("line", { class: "heat-cue", x1: x(c), x2: x(c), y1: f.y1 - 4, y2: f.y0 }, f.svg);
     el("text", { class: "band-label", x: (x(PLAY) + x(END)) / 2, y: f.y1 - 8, "text-anchor": "middle" }, f.svg).textContent = "meditation";
 
-    // Row labels: every k-th date, and always the selected one.
     const every = Math.max(1, Math.ceil(13 / rowH));
-    const si = list.indexOf(sel);
     list.forEach((d, r) => {
-      const isSel = r === si;
-      if (!isSel && (r % every || (si >= 0 && Math.abs(r - si) * rowH < 13))) return;
-      const t = el("text", { x: f.x0 - 8, y: f.y1 + r * rowH + rowH / 2 + 3.5, "text-anchor": "end" }, f.svg);
-      t.textContent = d.label;
-      if (isSel) t.classList.add("selected-label");
+      const cy = f.y1 + r * rowH + rowH / 2;
+      if (r % every === 0) el("text", { x: f.x0 - 8, y: cy + 3.5, "text-anchor": "end" }, f.svg).textContent = d.label;
+      el("rect", { class: "heat-outline", x: f.x0 - 1, y: f.y1 + r * rowH - 1, width: f.x1 - f.x0 + 2, height: rowH + 2, "data-day": d.date }, f.svg);
     });
-    if (si >= 0) el("rect", { class: "selected-box", x: f.x0 - 1, y: f.y1 + si * rowH - 1, width: f.x1 - f.x0 + 2, height: rowH + 2 }, f.svg);
-    minuteAxis(f, x, narrow, unit());
-
-    legend("heat-legend", [{ gradient: true, label: `alpha share, 0 to ${pct(HEAT_MAX)} or more` }]);
+    minuteAxis(f, x, narrow);
+    legend(document.getElementById("heat-legend"), [{ gradient: true, label: `alpha share, 0 to ${pct(HEAT_MAX)}; one row per day, newest on top` }]);
 
     const tip = tooltip(box);
-    const hit = el("rect", { class: "hit hit-pointer", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
-    const at = (e) => {
-      const r = f.svg.getBoundingClientRect();
-      const py = ((e.clientY - r.top) / r.height) * f.height;
-      return list[Math.max(0, Math.min(list.length - 1, Math.floor((py - f.y1) / rowH)))];
-    };
+    const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
     hit.addEventListener("pointermove", (e) => {
-      const d = at(e);
-      const t = Math.max(0, Math.min(X_MAX - 1, x.invert(pointerX(f, e))));
-      tip.show(pointerX(f, e), f.y1 + (list.indexOf(d) + 0.5) * rowH, d.long, [
-        { value: pct(shareAt(d, t)), label: `alpha at ${mmss(t)}, ${blockAt(t)}` },
-        { value: d.ok ? "✓ pass" : "! look again", label: "checks" },
-      ]);
+      const [px, py] = pointer(f, e);
+      const r = Math.max(0, Math.min(list.length - 1, Math.floor((py - f.y1) / rowH)));
+      const d = list[r];
+      const t = Math.max(0, Math.min(X_MAX - 1, x.invert(px)));
+      highlight(d.date);
+      tip.show(px, f.y1 + (r + 0.5) * rowH, d.long, [{ value: pct(shareAt(d, t)), label: `at ${mmss(t)}, ${blockAt(t)}` }]);
     });
-    hit.addEventListener("pointerleave", tip.hide);
-    hit.addEventListener("click", (e) => select(at(e).date));
+    hit.addEventListener("pointerleave", () => {
+      highlight(null);
+      tip.hide();
+    });
+  }
+
+  // ---------- a chart with one mark per day on a date axis ----------
+
+  function overDays(id, o) {
+    const box = document.getElementById(id);
+    const f = frame(box, o.height || 220, { t: 14, r: o.refLabel ? 52 : 16, b: 28, l: 52 });
+    const pad = days.length > 1 ? Math.max(0.5 * DAY_MS, (last.ms - days[0].ms) * 0.02) : DAY_MS;
+    const x = scale(days[0].ms - pad, last.ms + pad, f.x0, f.x1);
+    const [lo, hi] = o.domain();
+    const y = scale(lo, hi, f.y0, f.y1);
+
+    if (o.band) el("rect", { x: f.x0, y: y(o.band[1]), width: f.x1 - f.x0, height: y(o.band[0]) - y(o.band[1]) }, f.svg).style.fill = "var(--band-open)";
+    gridY(f, y, ticks(lo, hi, 4), o.fmt);
+    if (o.ref != null) {
+      el("line", { class: "threshold", x1: f.x0, x2: f.x1, y1: y(o.ref), y2: y(o.ref) }, f.svg);
+      el("text", { x: f.x1 + 6, y: y(o.ref) + 3.5 }, f.svg).textContent = o.refLabel;
+    }
+    // Date ticks, counted back from the last day.
+    const pxPerDay = Math.abs(x(DAY_MS) - x(0)) || Infinity;
+    const step = [1, 2, 7, 14, 28, 56].find((s) => s * pxPerDay >= 64) || 56;
+    for (let ms = last.ms; ms >= days[0].ms - DAY_MS / 2 && x(ms) >= f.x0 - 1; ms -= step * DAY_MS) {
+      el("line", { class: "axis", x1: x(ms), x2: x(ms), y1: f.y0, y2: f.y0 + 4 }, f.svg);
+      el("text", { x: x(ms), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = new Date(ms).toLocaleDateString("en", { month: "short", day: "numeric" });
+    }
+
+    const dense = days.length > 40;
+    for (const s of o.series) {
+      const pts = days.map((d) => [d, s.get(d)]).filter((p) => p[1] != null);
+      if (pts.length > 1) {
+        el("path", { class: "line line-thin", d: pts.map((p, i) => `${i ? "L" : "M"}${x(p[0].ms).toFixed(1)},${y(p[1]).toFixed(1)}`).join("") }, f.svg).style.stroke = s.color;
+      }
+      for (const [d, v] of pts) {
+        const cx = x(d.ms) + (dense ? 0 : s.nudge || 0);
+        marker(f.svg, s.shape || "circle", cx, y(Math.max(lo, Math.min(hi, v))), dense ? 2.75 : 4.5, s.color, { class: "mark", "data-day": d.date });
+      }
+    }
+
+    const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
+    const tip = tooltip(box);
+    const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
+    hit.addEventListener("pointermove", (e) => {
+      const [px] = pointer(f, e);
+      let d = days[0];
+      for (const c of days) if (Math.abs(x(c.ms) - px) < Math.abs(x(d.ms) - px)) d = c;
+      cross.setAttribute("x1", x(d.ms));
+      cross.setAttribute("x2", x(d.ms));
+      cross.setAttribute("visibility", "visible");
+      highlight(d.date);
+      tip.show(x(d.ms), f.y1 + 40, d.long, o.tip(d));
+    });
+    hit.addEventListener("pointerleave", () => {
+      cross.setAttribute("visibility", "hidden");
+      highlight(null);
+      tip.hide();
+    });
   }
 
   // ---------- check 1 ----------
@@ -561,35 +481,26 @@
   ];
 
   function reactChart() {
-    const target = document.getElementById("react-legend");
-    target.replaceChildren();
-    for (const s of REACT) {
-      const item = html("span", "key-item", null, target);
-      marker(el("svg", { width: 14, height: 14, viewBox: "0 0 14 14" }, item), s.shape, 7, 7, 4.5, s.color);
-      item.append(s.label);
-    }
+    legend(document.getElementById("react-legend"), REACT.map((s) => ({ shape: s.shape, color: s.color, label: s.label })));
     overDays("chart-react", {
       height: 240,
-      domain: (list) => [0, Math.max(5, Math.ceil(Math.max(...list.flatMap((d) => [d.checks.reactivity.pre || 0, d.checks.reactivity.post || 0])) + 0.5))],
+      domain: () => [0, Math.max(5, Math.ceil(Math.max(...days.flatMap((d) => [d.checks.reactivity.pre || 0, d.checks.reactivity.post || 0])) + 0.5))],
       fmt: (v) => `${v}×`,
       ref: T.reactivity_min,
       refLabel: "pass",
       series: REACT.map((s) => ({ ...s, get: (d) => d.checks.reactivity[s.key] })),
-      tip: (d) => [
-        ...REACT.map((s) => ({ color: s.color, value: times(d.checks.reactivity[s.key]), label: s.label })),
-        { value: d.checks.reactivity.ok ? "✓ pass" : "! look again", label: `both ≥ ${T.reactivity_min}×` },
-      ],
+      tip: (d) => REACT.map((s) => ({ color: s.color, value: times(d.checks.reactivity[s.key]), label: s.label })),
     });
   }
 
   // ---------- check 2 ----------
 
   function centreChart() {
-    const med = all[0].checks.baseline.median_centre_hz;
+    const med = days[0].checks.baseline.median_centre_hz;
     const band = T.centre_band_hz;
     overDays("chart-centre", {
-      domain: (list) => {
-        const v = list.map((d) => d.checks.baseline.alpha_centre_hz).filter((x) => x != null);
+      domain: () => {
+        const v = days.map((d) => d.checks.baseline.alpha_centre_hz).filter((x) => x != null);
         return [Math.min(med - 2 * band, ...v) - 0.1, Math.max(med + 2 * band, ...v) + 0.1];
       },
       fmt: (v) => `${v.toFixed(1)} Hz`,
@@ -597,19 +508,13 @@
       ref: med,
       refLabel: "median",
       series: [{ color: "var(--day-new)", get: (d) => d.checks.baseline.alpha_centre_hz }],
-      tip: (d) => [
-        { color: "var(--day-new)", value: `${d.checks.baseline.alpha_centre_hz ?? "–"} Hz`, label: "alpha frequency" },
-        { value: pct(d.checks.baseline.alpha_share), label: "alpha share" },
-        { value: d.checks.baseline.ok ? "✓ pass" : "! look again", label: `within ${band} Hz of ${med} Hz` },
-      ],
+      tip: (d) => [{ color: "var(--day-new)", value: `${d.checks.baseline.alpha_centre_hz ?? "–"} Hz`, label: `median ${med} Hz` }],
     });
   }
 
   function spectrumChart() {
     const box = document.getElementById("chart-spectrum");
-    const list = range().filter((d) => d.spectrum);
-    const sel = selected();
-    const others = list.filter((d) => d !== sel);
+    const list = days.filter((d) => d.spectrum);
     const hz = data.spectrum_hz;
     const bin = hz[1] - hz[0];
     const f = frame(box, 260, { t: 14, r: 10, b: 30, l: 44 });
@@ -623,28 +528,19 @@
     for (const v of [1, 5, 10, 15, 20, 25, 30]) el("text", { x: x(v), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = v === 30 ? "30 Hz" : `${v}`;
 
     const path = (vals) => vals.map((v, i) => (v == null ? "" : `${i ? "L" : "M"}${x(hz[i]).toFixed(1)},${y(v).toFixed(1)}`)).join("");
-    const g = el("g", { opacity: faint(others.length) }, f.svg);
-    for (const d of others) el("path", { class: "line line-context", d: path(d.spectrum) }, g);
+    const lines = el("g", {}, f.svg);
+    lines.style.setProperty("--faint", faint(list.length));
+    for (const d of list) el("path", { class: "line line-day", d: path(d.spectrum), "data-day": d.date, "data-raise": "" }, lines);
     const med = hz.map((_, i) => median(list.map((d) => d.spectrum[i])));
     if (list.length > 2) el("path", { class: "line line-median", d: path(med) }, f.svg);
-    if (sel.spectrum) el("path", { class: "line line-selected", d: path(sel.spectrum) }, f.svg);
-    contextLegend("spectrum-legend", list, sel, others);
 
-    const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
-    const tip = tooltip(box);
-    const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
-    hit.addEventListener("pointermove", (e) => {
-      const i = Math.max(0, Math.min(hz.length - 1, Math.round((x.invert(pointerX(f, e)) - hz[0]) / bin)));
-      cross.setAttribute("x1", x(hz[i]));
-      cross.setAttribute("x2", x(hz[i]));
-      cross.setAttribute("visibility", "visible");
-      const rows = [{ color: "var(--day-new)", value: sel.spectrum ? `${sel.spectrum[i].toFixed(1)}%` : "–", label: sel.label }];
-      if (list.length > 2) rows.push({ color: "var(--muted-foreground)", dash: true, value: `${med[i].toFixed(1)}%`, label: "median" });
-      tip.show(x(hz[i]), f.y1 + 50, `${hz[i] - bin / 2}–${hz[i] + bin / 2} Hz`, rows);
-    });
-    hit.addEventListener("pointerleave", () => {
-      cross.setAttribute("visibility", "hidden");
-      tip.hide();
+    lineHover(f, box, document.getElementById("spectrum-legend"), {
+      index: (px) => Math.max(0, Math.min(hz.length - 1, Math.round((x.invert(px) - hz[0]) / bin))),
+      x: (i) => x(hz[i]),
+      y: (v) => y(v),
+      value: (d, i) => (d.spectrum ? d.spectrum[i] : null),
+      fmt: (v, i) => `${v.toFixed(1)}% at ${hz[i] - bin / 2}–${hz[i] + bin / 2} Hz`,
+      median: (i) => (med[i] == null ? null : `${med[i].toFixed(1)}%`),
     });
   }
 
@@ -653,9 +549,8 @@
   function driftChart() {
     const tol = T.timing_s;
     overDays("chart-drift", {
-      domain: (list) => {
-        const v = Math.max(20, ...list.map((d) => Math.abs(d.checks.timing.drift_s ?? 0) + 4));
-        const top = Math.ceil(v / 10) * 10;
+      domain: () => {
+        const top = Math.ceil(Math.max(20, ...days.map((d) => Math.abs(d.checks.timing.drift_s ?? 0) + 4)) / 10) * 10;
         return [-top, top];
       },
       fmt: (v) => (v === 0 ? "0 s" : `${signed(v)} s`),
@@ -663,59 +558,26 @@
       ref: 0,
       refLabel: "cue",
       series: [{ color: "var(--day-new)", get: (d) => d.checks.timing.drift_s }],
-      tip: (d) => {
-        const t = d.checks.timing;
-        return [
-          { color: "var(--day-new)", value: `${signed(t.drift_s)} s`, label: `eyes closed ${t.closed_span_s} s of ${t.expected_span_s} s` },
-          { value: Math.abs(t.drift_s ?? Infinity) <= tol ? "✓ pass" : "! look again", label: `within ± ${tol} s` },
-        ];
-      },
+      tip: (d) => [{ color: "var(--day-new)", value: `${signed(d.checks.timing.drift_s)} s`, label: `pass within ± ${tol} s` }],
     });
   }
 
   function blinkChart() {
     overDays("chart-blinks", {
       height: 200,
-      domain: (list) => [0, Math.max(10, Math.ceil(Math.max(...list.map((d) => d.checks.timing.blink_ratio || 0)) / 5) * 5)],
+      domain: () => [0, Math.max(10, Math.ceil(Math.max(...days.map((d) => d.checks.timing.blink_ratio || 0)) / 5) * 5)],
       fmt: (v) => `${v}×`,
       ref: T.blink_ratio_min,
       refLabel: "pass",
       series: [{ color: "var(--day-new)", get: (d) => d.checks.timing.blink_ratio }],
-      tip: (d) => {
-        const t = d.checks.timing;
-        return [
-          { color: "var(--day-new)", value: times(t.blink_ratio), label: "eyes open ÷ eyes closed" },
-          { value: `${t.blinks_open_pre ?? "–"} · ${t.blinks_open_post ?? "–"}`, label: "per min, eyes open (start · end)" },
-          { value: `${t.blinks_closed_pre ?? "–"} · ${t.blinks_closed_post ?? "–"}`, label: "per min, eyes closed (start · end)" },
-        ];
-      },
+      tip: (d) => [{ color: "var(--day-new)", value: times(d.checks.timing.blink_ratio), label: "eyes open ÷ eyes closed" }],
     });
-  }
-
-  // ---------- tables ----------
-
-  function tables() {
-    const days = document.querySelector("#days-table tbody");
-    days.replaceChildren();
-    for (const d of range().slice().reverse()) {
-      const c = d.checks;
-      const tr = html("tr", d === selected() ? "is-selected" : "", null, days);
-      [d.long, `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}`, `${c.baseline.alpha_centre_hz ?? "–"} Hz`, `${signed(c.timing.drift_s)} s`, times(c.timing.blink_ratio)].forEach((v) => html("td", "", v, tr));
-    }
-    const sel = selected();
-    document.getElementById("block-table-title").textContent = `Blocks, ${sel.long}`;
-    const blocks = document.querySelector("#block-table tbody");
-    blocks.replaceChildren();
-    for (const b of sel.blocks) {
-      const tr = html("tr", "", null, blocks);
-      [b.name, mmss(b.start), mmss(b.end), pct(b.alpha), b.alpha_centre_hz != null ? `${b.alpha_centre_hz} Hz` : "–", b.blinks_per_min ?? "–", pct(b.rejected)].forEach((v) => html("td", "", String(v), tr));
-    }
   }
 
   // ---------- wiring ----------
 
   const charts = {
-    "chart-strip": stripChart,
+    "chart-calendar": calendarChart,
     "chart-alpha": alphaChart,
     "chart-heat": heatChart,
     "chart-react": reactChart,
@@ -724,17 +586,9 @@
     "chart-drift": driftChart,
     "chart-blinks": blinkChart,
   };
-
-  function renderAll() {
-    syncControls();
-    statusTable();
-    tables();
-    for (const draw of Object.values(charts)) draw();
-  }
-
-  renderAll();
   for (const [id, draw] of Object.entries(charts)) {
     const node = document.getElementById(id);
+    draw();
     let width = node.clientWidth;
     new ResizeObserver(() => {
       const w = node.clientWidth;

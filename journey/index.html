@@ -16,47 +16,23 @@ description: Seven minutes of meditation a day, from monkey mind to miracle mind
 
 <div class="viz" id="journey" hidden>
 
-  <div class="viz-filters" role="group" aria-label="Which days to show">
-    <div class="viz-toggle" id="range-toggle" role="group" aria-label="Date range">
-      <button type="button" data-range="7">7 days</button>
-      <button type="button" data-range="30">30 days</button>
-      <button type="button" data-range="90">90 days</button>
-      <button type="button" data-range="all" aria-pressed="true">All</button>
-    </div>
-    <div class="viz-day" role="group" aria-label="Selected day">
-      <button type="button" id="day-prev" aria-label="Earlier day">‹</button>
-      <select id="day-select" aria-label="Day"></select>
-      <button type="button" id="day-next" aria-label="Later day">›</button>
-    </div>
-  </div>
+  <figure class="viz-figure">
+    <div class="viz-chart" id="chart-calendar" role="img" aria-label="Calendar of meditation days, coloured by whether the recording passed its checks"></div>
+    <div class="viz-legend" id="calendar-legend"></div>
+  </figure>
 
   <h2>Through the sitting</h2>
   <p>Alpha (8–12 Hz), the rhythm of a resting mind with eyes closed.</p>
-  <div class="viz-controls">
-    <div class="viz-toggle" id="align-toggle" role="group" aria-label="Line up days on">
-      <span class="viz-toggle-label">Line up on</span>
-      <button type="button" data-align="eyes" aria-pressed="true">Eyes closing</button>
-      <button type="button" data-align="record" aria-pressed="false">Start</button>
-    </div>
-  </div>
   <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="alpha-legend"></div>
-    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share through the selected day's sitting, over every other day"></div>
+    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share through each sitting, one line per day"></div>
   </figure>
   <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="heat-legend"></div>
     <div class="viz-chart" id="chart-heat" role="img" aria-label="Alpha share through every sitting, one row per day"></div>
-    <figcaption>Every day, newest on top. Click a row to pick a day.</figcaption>
   </figure>
 
   <h2>Can the recording be trusted?</h2>
-  <figure class="viz-figure viz-wide">
-    <div class="viz-chart" id="chart-strip" role="img" aria-label="Pass or flag for each check, one column per day"></div>
-  </figure>
-  <div class="viz-table-wrap"><table class="viz-status" id="status-table">
-    <thead><tr><th>Check</th><th id="status-day">Day</th><th>Passes when</th></tr></thead>
-    <tbody></tbody>
-  </table></div>
 
   <h3>1 · Alpha rises when the eyes close</h3>
   <figure class="viz-figure viz-wide">
@@ -71,7 +47,7 @@ description: Seven minutes of meditation a day, from monkey mind to miracle mind
   </figure>
   <figure class="viz-figure">
     <div class="viz-legend" id="spectrum-legend"></div>
-    <div class="viz-chart" id="chart-spectrum" role="img" aria-label="Spectrum of the eyes-closed rest, selected day over every other day"></div>
+    <div class="viz-chart" id="chart-spectrum" role="img" aria-label="Spectrum of the eyes-closed rest, one line per day"></div>
   </figure>
 
   <h3>3 · The timing holds</h3>
@@ -83,19 +59,6 @@ description: Seven minutes of meditation a day, from monkey mind to miracle mind
     <div class="viz-chart" id="chart-blinks" role="img" aria-label="Blinks with eyes open over eyes closed, per day"></div>
     <figcaption>Blinks, eyes open over eyes closed.</figcaption>
   </figure>
-
-  <details class="viz-details">
-    <summary>Numbers</summary>
-    <div class="viz-table-wrap"><table id="days-table">
-      <thead><tr><th>Day</th><th>Alpha jump, start · end</th><th>Alpha frequency</th><th>Timing</th><th>Blinks, open ÷ closed</th></tr></thead>
-      <tbody></tbody>
-    </table></div>
-    <h3 id="block-table-title">Blocks</h3>
-    <div class="viz-table-wrap"><table id="block-table">
-      <thead><tr><th>Block</th><th>From</th><th>To</th><th>Alpha share</th><th>Alpha frequency</th><th>Blinks / min</th><th>Rejected</th></tr></thead>
-      <tbody></tbody>
-    </table></div>
-  </details>
 
   <p class="viz-sources">Sources: <a href="https://doi.org/10.1016/j.clinph.2007.07.028">Barry et al., 2007</a> · <a href="https://doi.org/10.1111/psyp.12043">Grandy et al., 2013</a> · <a href="https://doi.org/10.1177/1550059420914832">Choi et al., 2020</a></p>
 </div>
