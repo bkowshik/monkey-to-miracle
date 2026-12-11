@@ -10,24 +10,24 @@ adding a recording and commit _data/journey.json.
 Each recording is summarised once and cached in data/processed/journey-cache/
 (local, like the raw data), so a daily run only reads the new recording. The
 cache is redone when the recording or this script changes; --rebuild redoes all.
-About 2.5 KB of summary per session: 100 sessions make a page of about 250 KB.
+About 0.6 KB of summary per session: 100 sessions add about 60 KB to the page.
 
 The summary is public, so it holds only coarse, relative numbers: shares of
 power, frequencies, ratios, times and counts. Nothing in it is in the
-recording's own units (ADC counts), and no curve is finer than 15 s or 0.5 Hz.
+recording's own units (ADC counts), and no curve is finer than 15 s. Only what
+the page draws is written: public() picks those fields from each summary.
 check_public() refuses to write a field outside that list.
 
 Per session it keeps:
 
 - alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
   median of each 15 s, to the nearest percent;
-- the eye edges found from that alpha, and the blocks cut from them;
+- how far its eyes closing was from the timer's cue, to line the days up;
 - three checks that the recording can be trusted:
   1. alpha reacts to the eyes: eyes-closed over eyes-open alpha power, before
      and after the meditation;
-  2. the eyes-closed baseline repeats: alpha centre frequency, alpha share and
-     the spectrum of the eyes-closed rest before the meditation, in 0.5 Hz
-     bins, to the nearest 0.1% of power;
+  2. the eyes-closed baseline repeats: alpha centre frequency of the
+     eyes-closed rest before the meditation;
   3. the blocks match the timer: time from eyes closing to the final eyes
      opening against the timer's 706 s, and blinks per minute in each block.
 
@@ -73,8 +73,6 @@ THRESHOLDS = {
     "blink_ratio_min": 3.0,  # eyes-open blink rate at least this many times eyes-closed
 }
 
-SPECTRUM_BIN_HZ = 0.5
-SPECTRUM_HZ = [1 + SPECTRUM_BIN_HZ * (i + 0.5) for i in range(int(29 / SPECTRUM_BIN_HZ))]  # bin centres, 1-30 Hz
 MAX_SERIES = 80  # no published list of numbers may be longer than this
 
 BLOCK_ORDER = ["open/pre", "closed/pre", "instructions", "meditation", "closed/post", "open/post"]
@@ -151,7 +149,6 @@ def summarise(path: Path) -> dict:
 
     # Per-block numbers. Band shares and frequencies come from clean windows only.
     blinks = blink_times(x)
-    spectrum = None
     alpha_power = {}
     block_rows = []
     for name in BLOCK_ORDER:
@@ -178,12 +175,6 @@ def summarise(path: Path) -> dict:
             am = (f >= 7) & (f <= 13)
             row["alpha_centre_hz"] = r((f[am] * p[am]).sum() / p[am].sum(), 2)
             row["alpha_peak_hz"] = r(f[am][np.argmax(p[am])], 2)
-            if name == "closed/pre":
-                share = p / total
-                spectrum = [
-                    r(share[(f >= c - SPECTRUM_BIN_HZ / 2) & (f < c + SPECTRUM_BIN_HZ / 2)].sum() * 100, 1)
-                    for c in SPECTRUM_HZ
-                ]
         block_rows.append(row)
     by_name = {b["name"]: b for b in block_rows}
 
@@ -216,8 +207,6 @@ def summarise(path: Path) -> dict:
         "blocks": block_rows,
         # Bin i covers [i * step_s, (i + 1) * step_s) seconds from Record.
         "alpha": {"step_s": CURVE_BIN_S, "share": curve},
-        # Eyes-closed rest before the meditation: % of 1-40 Hz power in each bin of SPECTRUM_HZ.
-        "spectrum": spectrum,
         "checks": {"reactivity": reactivity, "timing": timing},
     }
 
@@ -254,20 +243,31 @@ def grade(sessions: list[dict]) -> None:
         )
 
 
+def public(s: dict) -> dict:
+    """The part of one session's summary that the Journey page draws. Nothing else is published."""
+    c = s["checks"]
+    return {
+        "date": s["date"],
+        "offset_s": s["offset_s"],
+        "alpha": s["alpha"],
+        "checks": {
+            "reactivity": {k: c["reactivity"][k] for k in ("pre", "post", "ok")},
+            "baseline": {k: c["baseline"][k] for k in ("alpha_centre_hz", "median_centre_hz", "ok")},
+            "timing": {k: c["timing"][k] for k in ("drift_s", "blink_ratio", "ok")},
+        },
+    }
+
+
 # Every key the public summary may hold. check_public() refuses anything else.
 PUBLIC_KEYS = {
     # top level
-    "updated", "sessions", "cues", "t", "label", "instructions_s", "spectrum_hz", "thresholds", "days",
+    "updated", "sessions", "cues", "t", "label", "instructions_s", "thresholds", "days",
     *THRESHOLDS,
     # per session
-    "date", "duration_s", "samples_lost", "edges", *("close", "play_open", "reclose", "final_open"),
-    "offset_s", "blocks", "alpha", "step_s", "share", "spectrum", "checks",
-    # per block
-    "name", "start", "end", "rejected", "blinks_per_min", *BANDS, "alpha_centre_hz", "alpha_peak_hz",
+    "date", "offset_s", "alpha", "step_s", "share", "checks",
     # checks
-    "reactivity", "pre", "post", "ok", "baseline", "alpha_share", "median_centre_hz",
-    "timing", "closed_span_s", "expected_span_s", "drift_s", "blink_ratio",
-    *(f"blinks_{k}" for k in ("open_pre", "closed_pre", "closed_post", "open_post")),
+    "reactivity", "pre", "post", "ok", "baseline", "alpha_centre_hz", "median_centre_hz",
+    "timing", "drift_s", "blink_ratio",
 }
 
 
@@ -315,9 +315,8 @@ def main() -> None:
         "sessions": len(sessions),
         "cues": [{"t": t, "label": label} for t, label in CUES],
         "instructions_s": INSTRUCTIONS_S,
-        "spectrum_hz": SPECTRUM_HZ,
         "thresholds": THRESHOLDS,
-        "days": sessions,
+        "days": [public(s) for s in sessions],
     }
     check_public(data)
     args.out.parent.mkdir(parents=True, exist_ok=True)
