@@ -293,20 +293,24 @@ a { color: inherit; }
 .viz-chart .band-label { font-size: 10.5px; letter-spacing: 0.02em; }
 .viz-chart .line { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.15s; }
 .viz-chart .line-thin { stroke-width: 1.25; opacity: 0.55; }
-/* One line per day; hovering a day anywhere lifts that day in every chart. */
+/* One line per day. Hover marks a day in its own chart; a click pins it in every chart. */
 .viz-chart .line-day { stroke: var(--muted-foreground); stroke-width: 1.25; opacity: var(--faint); transition: opacity 0.12s; }
 .viz-chart .line-median { stroke: var(--muted-foreground); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
-.has-hover .viz-chart .line-day { opacity: calc(var(--faint) * 0.5); }
-.viz-chart .line-day.is-hover { stroke: var(--day-new); stroke-width: 2.25; opacity: 1; }
-.viz-chart .mark.is-hover { stroke: var(--foreground); stroke-width: 2; }
+.has-selection .viz-chart .line-day { opacity: calc(var(--faint) * 0.6); }
+.viz-chart .line-day.is-hover { stroke: var(--foreground); stroke-width: 1.5; opacity: 0.85; }
+.viz-chart .line-day.is-selected { stroke: var(--day-new); stroke-width: 2.25; opacity: 1; }
+.viz-chart .mark.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
+.viz-chart .mark.is-selected { stroke: var(--foreground); stroke-width: 2; }
+.viz-chart .selected-rule { stroke: var(--day-new); stroke-width: 1.5; opacity: 0.6; }
 .viz-chart .heat-cue { stroke: var(--background); stroke-width: 1; opacity: 0.7; }
 .viz-chart .heat-outline { fill: none; stroke: none; pointer-events: none; }
-.viz-chart .heat-outline.is-hover { stroke: var(--foreground); stroke-width: 1.5; }
+.viz-chart .heat-outline.is-hover { stroke: var(--muted-foreground); stroke-width: 1; }
+.viz-chart .heat-outline.is-selected { stroke: var(--foreground); stroke-width: 1.5; }
 .viz-chart .faded { opacity: 0.18; }
 .viz-chart .crosshair { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 2 3; }
 .viz-chart .threshold { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 4 4; }
 .viz-chart .mark { stroke: var(--background); stroke-width: 2; }
-.viz-chart .hit { fill: transparent; cursor: default; }
+.viz-chart .hit { fill: transparent; cursor: pointer; }
 .viz-chart .hit:focus { outline: none; }
 .viz-chart .hit:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
 .viz-chart .row-label { font-size: 12px; fill: var(--ink-soft); }
@@ -333,6 +337,7 @@ a { color: inherit; }
 .viz-tip .tip-title { margin-bottom: 0.3rem; color: var(--foreground); font-weight: 600; }
 .viz-tip .tip-row { display: flex; align-items: center; gap: 0.45rem; }
 .viz-tip .tip-key { width: 0.9rem; height: 2px; border-radius: 1px; flex: none; }
+.viz-tip .tip-hint { margin-top: 0.35rem; color: var(--muted-foreground); font-size: 0.72rem; }
 .viz-tip .tip-key-dash { background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 4px, transparent 4px 7px) !important; }
 .viz-tip .tip-value { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2.8rem; }
 
@@ -388,7 +393,8 @@ a { color: inherit; }
 .viz-chart .cal-ahead { fill: none; stroke: var(--border); stroke-width: 1; }
 .viz-chart .cal-ok { fill: var(--status-good); cursor: pointer; }
 .viz-chart .cal-flag { fill: var(--status-warn); cursor: pointer; }
-.viz-chart .cal-cell.is-hover { stroke: var(--foreground); stroke-width: 2; }
+.viz-chart .cal-cell.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
+.viz-chart .cal-cell.is-selected { stroke: var(--foreground); stroke-width: 2; }
 .viz-legend .key-swatch { width: 0.7rem; height: 0.7rem; border-radius: 2px; }
 .viz-legend .key-swatch.cal-ok { background: var(--status-good); }
 .viz-legend .key-swatch.cal-flag { background: var(--status-warn); }

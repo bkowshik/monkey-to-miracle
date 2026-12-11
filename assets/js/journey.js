@@ -1,8 +1,8 @@
 // Journey charts: reads the summary Jekyll inlines from _data/journey.json
 // (written by scripts/journey.py) and draws every chart as plain SVG.
 //
-// Every chart shows every day. Nothing is selected: hovering a day anywhere
-// highlights that day in every chart, and its date and numbers show beside it.
+// Every chart shows every day. Hovering shows a day's numbers in a tooltip;
+// clicking a day pins it in every chart, and the pin is kept between visits.
 (() => {
   "use strict";
 
@@ -122,17 +122,18 @@
     if (!tip) tip = html("div", "viz-tip", null, container);
     tip.hidden = true;
     return {
-      show(px, py, title, rows) {
+      show(px, py, title, rows, hint) {
         tip.replaceChildren();
         html("div", "tip-title", title, tip);
         for (const r of rows) {
           const row = html("div", "tip-row", null, tip);
-          const key = html("span", "tip-key", null, row);
+          const key = html("span", `tip-key${r.dash ? " tip-key-dash" : ""}`, null, row);
           if (r.color) key.style.background = r.color;
-          else key.style.visibility = "hidden";
+          else if (!r.dash) key.style.visibility = "hidden";
           html("span", "tip-value", r.value, row);
           html("span", "", r.label, row);
         }
+        if (hint) html("div", "tip-hint", hint, tip);
         tip.hidden = false;
         const tw = tip.offsetWidth;
         let left = px + 14;
@@ -149,6 +150,7 @@
   // A legend line: each item is a short key and its text.
   function legend(target, items) {
     target.replaceChildren();
+    target.hidden = !items.length;
     for (const it of items) {
       const item = html("span", `key-item${it.strong ? " key-strong" : ""}`, null, target);
       if (it.swatch) {
@@ -174,20 +176,47 @@
     return m;
   }
 
-  // ---------- hover: one day lit up in every chart ----------
+  // ---------- the pinned day: one click pins it in every chart ----------
 
-  const lit = { date: null };
-  function highlight(date) {
-    if (lit.date === date) return;
-    lit.date = date;
-    root.querySelectorAll(".is-hover").forEach((n) => n.classList.remove("is-hover"));
-    root.classList.toggle("has-hover", date != null);
-    if (date == null) return;
-    root.querySelectorAll(`[data-day="${date}"]`).forEach((n) => {
-      n.classList.add("is-hover");
-      if (n.dataset.raise != null) n.parentNode.appendChild(n); // draw it on top
-    });
+  const STORE = "journey-day";
+  let pinned = null;
+  try {
+    pinned = byDate.has(localStorage.getItem(STORE)) ? localStorage.getItem(STORE) : null;
+  } catch (e) {}
+  const onPin = []; // per-chart extras, such as a rule at the pinned date
+
+  function pin(date) {
+    pinned = date === pinned ? null : date; // clicking the pinned day again unpins it
+    try {
+      if (pinned) localStorage.setItem(STORE, pinned);
+      else localStorage.removeItem(STORE);
+    } catch (e) {}
+    showPin();
   }
+
+  function showPin() {
+    root.querySelectorAll(".is-selected").forEach((n) => n.classList.remove("is-selected"));
+    root.classList.toggle("has-selection", pinned != null);
+    if (pinned) {
+      root.querySelectorAll(`[data-day="${pinned}"]`).forEach((n) => {
+        n.classList.add("is-selected");
+        if (n.dataset.raise != null) n.parentNode.appendChild(n); // draw it on top
+      });
+    }
+    onPin.forEach((f) => f(pinned && byDate.get(pinned)));
+  }
+
+  const hint = (d) => (d && d.date === pinned ? "Click to unpin" : "Click to pin this day");
+
+  // Hover only marks the day inside the chart under the pointer.
+  function hoverIn(svg, date) {
+    svg.querySelectorAll(".is-hover").forEach((n) => n.classList.remove("is-hover"));
+    if (date) svg.querySelectorAll(`[data-day="${date}"]`).forEach((n) => n.classList.add("is-hover"));
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && pinned) pin(pinned);
+  });
 
   // ---------- calendar: one square per day, like a contribution graph ----------
 
@@ -249,21 +278,23 @@
         if (!d) continue;
         sq.dataset.day = d.date;
         const show = () => {
-          highlight(d.date);
-          tip.show(x + cell, y + cell / 2, d.long, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })));
+          hoverIn(f.svg, d.date);
+          tip.show(x + cell, y + cell / 2, d.long, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })), hint(d));
         };
         sq.addEventListener("pointerenter", show);
         sq.addEventListener("pointerleave", () => {
-          highlight(null);
+          hoverIn(f.svg, null);
           tip.hide();
+        });
+        sq.addEventListener("click", () => {
+          pin(d.date);
+          show();
         });
       }
     }
     legend(document.getElementById("calendar-legend"), [
-      { swatch: "cal-ok", label: "all checks pass" },
+      { swatch: "cal-ok", label: "checks pass" },
       { swatch: "cal-flag", label: "look again" },
-      { swatch: "cal-none", label: "no sitting" },
-      { swatch: "cal-ahead", label: "ahead" },
     ]);
   }
 
@@ -298,32 +329,19 @@
   // Lines get fainter as days add up, so 100 of them read as a cloud, not a tangle.
   const faint = (n) => (n > 60 ? 0.1 : n > 20 ? 0.18 : n > 5 ? 0.35 : 0.7);
 
-  // The readout above a many-line chart: the median by default, the hovered day while hovering.
-  function readout(target, d, value, med) {
-    const items = [];
-    if (d) items.push({ color: "var(--day-new)", strong: true, label: `${d.long} · ${value}` });
-    else items.push({ color: "var(--muted-foreground)", faint: true, label: days.length === 1 ? "one line per day" : `one line per day, ${days.length} days` });
-    if (days.length > 2) items.push({ color: "var(--muted-foreground)", dash: true, label: med == null ? "median" : `median ${med}` });
-    legend(target, items);
-  }
-
-  // Shared hover for the two many-line charts: lights the line nearest the pointer.
-  function lineHover(f, box, legendEl, opts) {
+  // Hover and click for the many-line charts: the line nearest the pointer.
+  function lineHover(f, box, opts) {
     const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
     const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
-    const reset = () => {
-      cross.setAttribute("visibility", "hidden");
-      highlight(null);
-      readout(legendEl, null);
-    };
-    hit.addEventListener("pointermove", (e) => {
+    const tip = tooltip(box);
+    let near = null;
+    const move = (e) => {
       const [px, py] = pointer(f, e);
       const k = opts.index(px);
-      const cx = opts.x(k);
-      cross.setAttribute("x1", cx);
-      cross.setAttribute("x2", cx);
+      cross.setAttribute("x1", opts.x(k));
+      cross.setAttribute("x2", opts.x(k));
       cross.setAttribute("visibility", "visible");
-      let best = null;
+      near = null;
       let dist = 28;
       for (const d of days) {
         const v = opts.value(d, k);
@@ -331,14 +349,29 @@
         const gap = Math.abs(opts.y(v) - py);
         if (gap < dist) {
           dist = gap;
-          best = d;
+          near = d;
         }
       }
-      highlight(best ? best.date : null);
-      readout(legendEl, best, best ? opts.fmt(opts.value(best, k), k) : null, opts.median(k));
+      hoverIn(f.svg, near && near.date);
+      if (!near) return tip.hide();
+      const rows = [{ color: "var(--day-new)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
+      const med = opts.median(k);
+      if (days.length > 2 && med != null) rows.push({ dash: true, value: opts.fmt(med), label: "median" });
+      tip.show(px, py, near.long, rows, hint(near));
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerleave", () => {
+      cross.setAttribute("visibility", "hidden");
+      hoverIn(f.svg, null);
+      tip.hide();
     });
-    hit.addEventListener("pointerleave", reset);
-    readout(legendEl, null);
+    hit.addEventListener("click", (e) => {
+      move(e);
+      if (near) {
+        pin(near.date);
+        move(e);
+      }
+    });
   }
 
   function alphaChart() {
@@ -373,13 +406,15 @@
     const med = grid.map((t) => median(days.map((d) => shareAt(d, t))));
     if (days.length > 2) el("path", { class: "line line-median", d: path(med) }, f.svg);
 
-    lineHover(f, box, document.getElementById("alpha-legend"), {
+    legend(document.getElementById("alpha-legend"), days.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: "median" }] : []);
+    lineHover(f, box, {
       index: (px) => Math.max(0, Math.min(grid.length - 1, Math.floor(x.invert(px) / STEP))),
       x: (k) => x(grid[k]),
       y: (v) => y(Math.min(0.8, v)),
       value: (d, k) => shareAt(d, grid[k]),
-      fmt: (v, k) => `${pct(v)} at ${mmss(grid[k])}, ${blockAt(grid[k])}`,
-      median: (k) => (med[k] == null ? null : pct(med[k])),
+      fmt: pct,
+      where: (k) => `${mmss(grid[k])} · ${blockAt(grid[k])}`,
+      median: (k) => med[k],
     });
   }
 
@@ -415,21 +450,28 @@
       el("rect", { class: "heat-outline", x: f.x0 - 1, y: f.y1 + r * rowH - 1, width: f.x1 - f.x0 + 2, height: rowH + 2, "data-day": d.date }, f.svg);
     });
     minuteAxis(f, x, narrow);
-    legend(document.getElementById("heat-legend"), [{ gradient: true, label: `alpha share, 0 to ${pct(HEAT_MAX)}; one row per day, newest on top` }]);
+    legend(document.getElementById("heat-legend"), [{ gradient: true, label: `alpha share, 0 to ${pct(HEAT_MAX)}` }]);
 
     const tip = tooltip(box);
     const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
-    hit.addEventListener("pointermove", (e) => {
+    let near = null;
+    const move = (e) => {
       const [px, py] = pointer(f, e);
       const r = Math.max(0, Math.min(list.length - 1, Math.floor((py - f.y1) / rowH)));
-      const d = list[r];
+      near = list[r];
       const t = Math.max(0, Math.min(X_MAX - 1, x.invert(px)));
-      highlight(d.date);
-      tip.show(px, f.y1 + (r + 0.5) * rowH, d.long, [{ value: pct(shareAt(d, t)), label: `at ${mmss(t)}, ${blockAt(t)}` }]);
-    });
+      hoverIn(f.svg, near.date);
+      tip.show(px, f.y1 + (r + 0.5) * rowH, near.long, [{ color: "var(--day-new)", value: pct(shareAt(near, t)), label: `${mmss(t)} · ${blockAt(t)}` }], hint(near));
+    };
+    hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
-      highlight(null);
+      hoverIn(f.svg, null);
       tip.hide();
+    });
+    hit.addEventListener("click", (e) => {
+      move(e);
+      pin(near.date);
+      move(e);
     });
   }
 
@@ -469,23 +511,44 @@
       }
     }
 
+    // A rule at the pinned day, kept in step by showPin().
+    const rule = el("line", { class: "selected-rule", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
+    f.svg.insertBefore(rule, f.svg.firstChild.nextSibling);
+    const place = (d) => {
+      rule.setAttribute("visibility", d && f.svg.isConnected ? "visible" : "hidden");
+      if (d) {
+        rule.setAttribute("x1", x(d.ms));
+        rule.setAttribute("x2", x(d.ms));
+      }
+    };
+    box._place && onPin.splice(onPin.indexOf(box._place), 1); // a redraw replaces the old hook
+    box._place = place;
+    onPin.push(place);
+
     const cross = el("line", { class: "crosshair", y1: f.y1, y2: f.y0, visibility: "hidden" }, f.svg);
     const tip = tooltip(box);
     const hit = el("rect", { class: "hit", x: f.x0, y: f.y1, width: f.x1 - f.x0, height: f.y0 - f.y1 }, f.svg);
-    hit.addEventListener("pointermove", (e) => {
+    let near = null;
+    const move = (e) => {
       const [px] = pointer(f, e);
-      let d = days[0];
-      for (const c of days) if (Math.abs(x(c.ms) - px) < Math.abs(x(d.ms) - px)) d = c;
-      cross.setAttribute("x1", x(d.ms));
-      cross.setAttribute("x2", x(d.ms));
+      near = days[0];
+      for (const c of days) if (Math.abs(x(c.ms) - px) < Math.abs(x(near.ms) - px)) near = c;
+      cross.setAttribute("x1", x(near.ms));
+      cross.setAttribute("x2", x(near.ms));
       cross.setAttribute("visibility", "visible");
-      highlight(d.date);
-      tip.show(x(d.ms), f.y1 + 40, d.long, o.tip(d));
-    });
+      hoverIn(f.svg, near.date);
+      tip.show(x(near.ms), f.y1 + 40, near.long, o.tip(near), hint(near));
+    };
+    hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
       cross.setAttribute("visibility", "hidden");
-      highlight(null);
+      hoverIn(f.svg, null);
       tip.hide();
+    });
+    hit.addEventListener("click", (e) => {
+      move(e);
+      pin(near.date);
+      move(e);
     });
   }
 
@@ -550,13 +613,15 @@
     const med = hz.map((_, i) => median(list.map((d) => d.spectrum[i])));
     if (list.length > 2) el("path", { class: "line line-median", d: path(med) }, f.svg);
 
-    lineHover(f, box, document.getElementById("spectrum-legend"), {
+    legend(document.getElementById("spectrum-legend"), list.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: "median" }] : []);
+    lineHover(f, box, {
       index: (px) => Math.max(0, Math.min(hz.length - 1, Math.round((x.invert(px) - hz[0]) / bin))),
       x: (i) => x(hz[i]),
       y: (v) => y(v),
       value: (d, i) => (d.spectrum ? d.spectrum[i] : null),
-      fmt: (v, i) => `${v.toFixed(1)}% at ${hz[i] - bin / 2}–${hz[i] + bin / 2} Hz`,
-      median: (i) => (med[i] == null ? null : `${med[i].toFixed(1)}%`),
+      fmt: (v) => `${v.toFixed(1)}%`,
+      where: (i) => `${hz[i] - bin / 2}–${hz[i] + bin / 2} Hz`,
+      median: (i) => med[i],
     });
   }
 
@@ -611,7 +676,9 @@
       if (w && w !== width) {
         width = w;
         draw();
+        showPin();
       }
     }).observe(node);
   }
+  showPin();
 })();
