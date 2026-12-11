@@ -288,7 +288,6 @@
       }
     }
     legend(document.getElementById("calendar-legend"), [
-      { plain: true, strong: true, label: `${days.length} ${days.length === 1 ? "day" : "days"} of meditation` },
       { swatch: "cal-ok", label: "checks pass" },
       { swatch: "cal-flag", label: "look again" },
     ]);
@@ -478,6 +477,17 @@
     { key: "beta", title: "Beta · alert, busy thinking" },
   ];
 
+  // A rhythm's median share before, during (each day's mean over its minutes) and after.
+  function phases(key) {
+    const list = days.filter((d) => d.state);
+    const mean = (v) => (v.length ? v.reduce((a, q) => a + q, 0) / v.length : null);
+    return [
+      median(list.map((d) => d.state[key][0])),
+      median(list.map((d) => mean(d.state[key].slice(1, -1).filter((q) => q != null)))),
+      median(list.map((d) => d.state[key][d.state[key].length - 1])),
+    ];
+  }
+
   function stateChart() {
     const box = document.getElementById("chart-state");
     const list = days.filter((d) => d.state);
@@ -539,10 +549,7 @@
       if (list.length > 1) el("path", { class: "line line-median", d: path(med) }, f.svg);
 
       // The summary: the median day before, during (the mean of its minutes) and after.
-      const during = median(list.map((d) => {
-        const v = d.state[b.key].slice(1, n - 1).filter((q) => q != null);
-        return v.length ? v.reduce((a, q) => a + q, 0) / v.length : null;
-      }));
+      const [, during] = phases(b.key);
       const stat = el("text", { class: "panel-stat", x: narrow ? f.x0 : f.x1, y: top - 9, "text-anchor": narrow ? "start" : "end" }, f.svg);
       [["before", med[0]], ["during", during], ["after", med[n - 1]]].forEach(([name, v], i) => {
         el("tspan", {}, stat).textContent = `${i ? "  →  " : ""}${name} `;
@@ -597,6 +604,73 @@
       move(e);
       if (near) pin(near.date);
     });
+  }
+
+  // ---------- what each chart shows so far, in a sentence ----------
+
+  const across = days.length > 1 ? `Across ${days.length} days` : `On ${last.label}`;
+
+  function habitInsight() {
+    const n = days.length;
+    const span = Math.round((last.ms - days[0].ms) / DAY_MS) + 1;
+    const missed = span - n;
+    let run = 1;
+    let longest = 1;
+    for (let i = 1; i < n; i++) {
+      run = Math.round((days[i].ms - days[i - 1].ms) / DAY_MS) === 1 ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    }
+    const ok = days.filter((d) => d.ok).length;
+    const sat = n === 1
+      ? `1 day so far, ${last.label}`
+      : `${n} days, ${days[0].label} to ${last.label}, ${missed ? `${missed} missed and a longest run of ${longest}` : "none missed"}`;
+    const checks = n === 1
+      ? (ok ? "the recording passes every check" : "the recording needs a second look")
+      : ok === n ? "every recording passes its checks" : `${ok} of ${n} recordings ${ok === 1 ? "passes" : "pass"} every check`;
+    return `${sat}; ${checks}.`;
+  }
+
+  function sensorInsight() {
+    const pre = median(days.map((d) => d.checks.reactivity.pre));
+    const post = median(days.map((d) => d.checks.reactivity.post));
+    if (pre == null || post == null) return "";
+    const short = days.filter((d) => !d.checks.reactivity.ok).length;
+    const bar = `${T.reactivity_min}×`.replace(".0×", "×");
+    return `${across}, it was ${times(pre)} stronger with eyes closed than open before the meditation and ${times(post)} after; ${bar} or more is a working sensor${short ? `, and it fell short on ${short} ${short === 1 ? "day" : "days"}` : ""}.`;
+  }
+
+  // "falls from 70% at rest before to 65% during meditation and 59% at rest after", by the shape of the three numbers.
+  function movement(values, named) {
+    const [b, d, a] = values.map((v) => Math.round(v * 100));
+    const B = `${b}%${named ? " at rest before" : ""}`;
+    const D = `${d}%${named ? " during meditation" : ""}`;
+    const A = `${a}%${named ? " at rest after" : ""}`;
+    const dir = (x) => (Math.abs(x) < 2 ? 0 : Math.sign(x)); // under two points is no change
+    const one = dir(d - b);
+    const two = dir(a - d);
+    const verb = (x) => (x > 0 ? "rises" : "falls");
+    if (!one && !two) return dir(a - b) ? `${verb(a - b)} from ${B} to ${A}` : `holds near ${b}%${named ? " throughout" : ""}`;
+    if (!one) return `holds near ${b}%${named ? " through meditation" : ""}, then ${verb(two)} to ${A}`;
+    if (!two) return `${verb(one)} from ${B} to ${D} and holds${named ? " after" : ""}`;
+    if (one === two) return named ? `${verb(one)} from ${B} to ${D} and ${A}` : `${verb(one)} from ${B} to ${D} to ${A}`;
+    return `${verb(one)} from ${B} to ${D}, then ${verb(two)} to ${A}`;
+  }
+
+  function stateInsight() {
+    if (!days.some((d) => d.state)) return "";
+    const bands = STATE.map((b) => {
+      const v = phases(b.key);
+      return { name: b.key, gloss: b.title.split(" · ")[1], v, range: Math.max(...v) - Math.min(...v) };
+    }).filter((b) => b.v.every((q) => q != null)).sort((p, q) => q.range - p.range);
+    if (bands.length < 2) return "";
+    if (Math.round(bands[0].range * 100) < 2) return `${across}, the three rhythms hold steady from rest, through meditation, to rest after.`;
+    const [first, second] = bands;
+    return `${across}, ${first.name} (${first.gloss}) ${movement(first.v, true)}, while ${second.name} (${second.gloss}) ${movement(second.v, false)}.`;
+  }
+
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight })) {
+    const node = document.getElementById(id);
+    if (node) node.textContent = say();
   }
 
   // ---------- wiring ----------
