@@ -179,7 +179,6 @@
   try {
     pinned = byDate.has(localStorage.getItem(STORE)) ? localStorage.getItem(STORE) : null;
   } catch (e) {}
-  const onPin = []; // per-chart extras, such as a rule at the pinned date
 
   function pin(date) {
     pinned = date === pinned ? null : date; // clicking the pinned day again unpins it
@@ -199,7 +198,6 @@
         if (n.dataset.raise != null) n.parentNode.appendChild(n); // draw it on top
       });
     }
-    onPin.forEach((f) => f(pinned && byDate.get(pinned)));
   }
 
 
@@ -413,132 +411,103 @@
     });
   }
 
-  // ---------- the three checks: one panel each, one shared date axis ----------
+  // ---------- state of mind: before, each minute of the meditation, after ----------
 
-  const REACT = [
-    { key: "pre", label: "start of the sitting", color: "var(--series-before)", shape: "circle", nudge: -3 },
-    { key: "post", label: "end of the sitting", color: "var(--series-after)", shape: "diamond", nudge: 3 },
+  const STATE = [
+    { key: "theta", title: "Theta · inward focus, or drowsiness" },
+    { key: "alpha", title: "Alpha · relaxed and awake" },
+    { key: "beta", title: "Beta · alert, busy thinking" },
   ];
 
-  function checksChart() {
-    const box = document.getElementById("chart-checks");
-    const med = days[0].checks.baseline.median_centre_hz;
-    const band = T.centre_band_hz;
-    const tol = T.timing_s;
-    const day = "var(--day-new)";
-    const panels = [
-      {
-        title: "1 · Alpha, eyes closed ÷ eyes open",
-        domain: [0, Math.max(5, Math.ceil(Math.max(...days.flatMap((d) => [d.checks.reactivity.pre || 0, d.checks.reactivity.post || 0])) + 0.5))],
-        fmt: (v) => `${v}×`,
-        ref: T.reactivity_min,
-        refLabel: "pass",
-        series: REACT.map((s) => ({ ...s, get: (d) => d.checks.reactivity[s.key] })),
-      },
-      {
-        title: "2 · Resting alpha frequency",
-        domain: (() => {
-          const v = days.map((d) => d.checks.baseline.alpha_centre_hz).filter((x) => x != null);
-          return [Math.min(med - 2 * band, ...v) - 0.1, Math.max(med + 2 * band, ...v) + 0.1];
-        })(),
-        fmt: (v) => `${v.toFixed(1)} Hz`,
-        band: [med - band, med + band],
-        ref: med,
-        refLabel: "median",
-        series: [{ color: day, get: (d) => d.checks.baseline.alpha_centre_hz }],
-      },
-      {
-        title: "3 · Eyes opening, against the timer's cue",
-        domain: (() => {
-          const top = Math.ceil(Math.max(20, ...days.map((d) => Math.abs(d.checks.timing.drift_s ?? 0) + 4)) / 10) * 10;
-          return [-top, top];
-        })(),
-        fmt: (v) => (v === 0 ? "0 s" : `${signed(v)} s`),
-        band: [-tol, tol],
-        ref: 0,
-        refLabel: "cue",
-        series: [{ color: day, get: (d) => d.checks.timing.drift_s }],
-      },
-    ];
+  function stateChart() {
+    const box = document.getElementById("chart-state");
+    const list = days.filter((d) => d.state);
+    if (!list.length) return;
+    const n = list[0].state.alpha.length; // before, the minutes, after
+    const minutes = n - 2;
+    // Before and after stand a little apart from the minutes of the meditation.
+    const slot = (k) => (k === 0 ? 0 : k === n - 1 ? n + 0.2 : k + 0.6);
+    const where = (k) => (k === 0 ? "before" : k === n - 1 ? "after" : `minute ${k}`);
 
     const narrow = box.clientWidth < 520;
-    const panelH = narrow ? 96 : 116;
-    const head = 22; // room for each panel's title
-    const gapY = 14;
-    const f = frame(box, panels.length * (head + panelH) + (panels.length - 1) * gapY + 28, { t: 0, r: 52, b: 28, l: 52 });
-    const pad = days.length > 1 ? Math.max(0.5 * DAY_MS, (last.ms - days[0].ms) * 0.02) : DAY_MS;
-    const x = scale(days[0].ms - pad, last.ms + pad, f.x0, f.x1);
-    const dense = days.length > 40;
+    const panelH = narrow ? 100 : 124;
+    const head = 24;
+    const gapY = 12;
+    const top0 = 18; // room for the "meditation" label
+    const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 28, { t: top0, r: 12, b: 28, l: 44 });
+    const x = scale(slot(0) - 0.5, slot(n - 1) + 0.5, f.x0, f.x1);
+    const medX0 = x(slot(1) - 0.5);
+    const medX1 = x(slot(minutes) + 0.5);
+    el("text", { class: "band-label", x: (medX0 + medX1) / 2, y: 11, "text-anchor": "middle" }, f.svg).textContent = narrow ? "meditation" : "meditation, minute by minute";
 
-    const rule = el("line", { class: "selected-rule", y1: head, y2: f.y0, visibility: "hidden" }, f.svg);
-
-    panels.forEach((p, i) => {
-      const top = i * (head + panelH + gapY) + head;
+    const panels = STATE.map((b, i) => {
+      const top = top0 + i * (head + panelH + gapY) + head;
       const bottom = top + panelH;
-      const y = scale(p.domain[0], p.domain[1], bottom - 4, top + 4);
-      el("text", { class: "panel-title", x: f.x0, y: top - 8 }, f.svg).textContent = p.title;
-      if (p.band) el("rect", { x: f.x0, y: y(p.band[1]), width: f.x1 - f.x0, height: y(p.band[0]) - y(p.band[1]) }, f.svg).style.fill = "var(--band-open)";
-      for (const v of ticks(p.domain[0], p.domain[1], 4)) {
+      const all = list.flatMap((d) => d.state[b.key]).filter((v) => v != null);
+      let lo = Math.min(...all);
+      let hi = Math.max(...all);
+      const padV = Math.max(0.02, (hi - lo) * 0.15);
+      lo = Math.max(0, Math.floor((lo - padV) * 50) / 50);
+      hi = Math.ceil((hi + padV) * 50) / 50;
+      const y = scale(lo, hi, bottom - 2, top + 2);
+      el("text", { class: "panel-title", x: f.x0, y: top - 9 }, f.svg).textContent = b.title;
+      el("rect", { x: medX0, y: top, width: medX1 - medX0, height: panelH }, f.svg).style.fill = "var(--band-meditation)";
+      for (const v of ticks(lo, hi, 3)) {
         el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(v), y2: y(v) }, f.svg);
-        el("text", { x: f.x0 - 8, y: y(v) + 3.5, "text-anchor": "end" }, f.svg).textContent = p.fmt(v);
+        el("text", { x: f.x0 - 8, y: y(v) + 3.5, "text-anchor": "end" }, f.svg).textContent = pct(v);
       }
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
-      el("line", { class: "threshold", x1: f.x0, x2: f.x1, y1: y(p.ref), y2: y(p.ref) }, f.svg);
-      el("text", { x: f.x1 + 6, y: y(p.ref) + 3.5 }, f.svg).textContent = p.refLabel;
-      for (const s of p.series) {
-        const pts = days.map((d) => [d, s.get(d)]).filter((q) => q[1] != null);
-        if (pts.length > 1) {
-          el("path", { class: "line line-thin", d: pts.map((q, k) => `${k ? "L" : "M"}${x(q[0].ms).toFixed(1)},${y(q[1]).toFixed(1)}`).join("") }, f.svg).style.stroke = s.color;
-        }
-        for (const [d, v] of pts) {
-          const cx = x(d.ms) + (dense ? 0 : s.nudge || 0);
-          marker(f.svg, s.shape || "circle", cx, y(Math.max(p.domain[0], Math.min(p.domain[1], v))), dense ? 2.75 : 4.5, s.color, { class: "mark", "data-day": d.date });
-        }
-      }
+      const path = (vals) => {
+        let p = "";
+        let pen = false;
+        vals.forEach((v, k) => {
+          if (v == null) return (pen = false);
+          p += `${pen ? "L" : "M"}${x(slot(k)).toFixed(1)},${y(v).toFixed(1)}`;
+          pen = true;
+        });
+        return p;
+      };
+      const lines = el("g", {}, f.svg);
+      lines.style.setProperty("--faint", faint(list.length));
+      for (const d of list) el("path", { class: "line line-day", d: path(d.state[b.key]), "data-day": d.date, "data-raise": "" }, lines);
+      const med = Array.from({ length: n }, (_, k) => median(list.map((d) => d.state[b.key][k])));
+      if (list.length > 2) el("path", { class: "line line-median", d: path(med) }, f.svg);
+      return { ...b, top, bottom, y, med };
     });
 
-    // Date ticks under the last panel, counted back from the last day.
-    const pxPerDay = Math.abs(x(DAY_MS) - x(0)) || Infinity;
-    const step = [1, 2, 7, 14, 28, 56].find((s) => s * pxPerDay >= 64) || 56;
-    for (let ms = last.ms; ms >= days[0].ms - DAY_MS / 2 && x(ms) >= f.x0 - 1; ms -= step * DAY_MS) {
-      el("line", { class: "axis", x1: x(ms), x2: x(ms), y1: f.y0, y2: f.y0 + 4 }, f.svg);
-      el("text", { x: x(ms), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = new Date(ms).toLocaleDateString("en", { month: "short", day: "numeric" });
+    for (let k = 0; k < n; k++) {
+      const label = k === 0 ? "before" : k === n - 1 ? "after" : `${k}`;
+      el("text", { x: x(slot(k)), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
     }
+    legend(document.getElementById("state-legend"), list.length > 2 ? [{ color: "var(--muted-foreground)", dash: true, label: "median" }] : []);
 
-    // A rule at the pinned day, kept in step by showPin().
-    const place = (d) => {
-      rule.setAttribute("visibility", d ? "visible" : "hidden");
-      if (d) {
-        rule.setAttribute("x1", x(d.ms));
-        rule.setAttribute("x2", x(d.ms));
-      }
-    };
-    if (box._place) onPin.splice(onPin.indexOf(box._place), 1); // a redraw replaces the old hook
-    box._place = place;
-    onPin.push(place);
-
-    legend(document.getElementById("checks-legend"), REACT.map((s) => ({ shape: s.shape, color: s.color, label: s.label })));
-
-    // One hover for all three panels: the nearest day, every check's value.
-    const cross = el("line", { class: "crosshair", y1: head, y2: f.y0, visibility: "hidden" }, f.svg);
+    // Hover: the day whose line is nearest the pointer, in the panel under it.
+    const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
     const tip = tooltip(box);
-    const hit = el("rect", { class: "hit", x: f.x0, y: 0, width: f.x1 - f.x0, height: f.y0 }, f.svg);
+    const hit = el("rect", { class: "hit", x: f.x0, y: top0, width: f.x1 - f.x0, height: f.y0 - top0 }, f.svg);
     let near = null;
     const move = (e) => {
       const [px, py] = pointer(f, e);
-      near = days[0];
-      for (const c of days) if (Math.abs(x(c.ms) - px) < Math.abs(x(near.ms) - px)) near = c;
-      cross.setAttribute("x1", x(near.ms));
-      cross.setAttribute("x2", x(near.ms));
+      let k = 0;
+      for (let j = 1; j < n; j++) if (Math.abs(x(slot(j)) - px) < Math.abs(x(slot(k)) - px)) k = j;
+      const panel = panels.find((p) => py <= p.bottom + gapY / 2) || panels[panels.length - 1];
+      cross.setAttribute("x1", x(slot(k)));
+      cross.setAttribute("x2", x(slot(k)));
       cross.setAttribute("visibility", "visible");
-      hoverIn(f.svg, near.date);
-      const c = near.checks;
-      tip.show(x(near.ms), Math.max(60, Math.min(f.y0 - 60, py)), near.long, [
-        ...REACT.map((s) => ({ color: s.color, value: times(c.reactivity[s.key]), label: `alpha, ${s.label}` })),
-        { color: day, value: `${c.baseline.alpha_centre_hz ?? "–"} Hz`, label: "alpha frequency" },
-        { color: day, value: `${signed(c.timing.drift_s)} s`, label: "eyes opening" },
-        { value: times(c.timing.blink_ratio), label: "blinks, open ÷ closed" },
-      ]);
+      near = null;
+      let dist = 28;
+      for (const d of list) {
+        const v = d.state[panel.key][k];
+        if (v == null) continue;
+        const gap = Math.abs(panel.y(v) - py);
+        if (gap < dist) {
+          dist = gap;
+          near = d;
+        }
+      }
+      hoverIn(f.svg, near && near.date);
+      if (!near) return tip.hide();
+      tip.show(px, py, `${near.long} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-new)", value: pct(near.state[p.key][k]), label: p.key })));
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
@@ -548,7 +517,7 @@
     });
     hit.addEventListener("click", (e) => {
       move(e);
-      pin(near.date);
+      if (near) pin(near.date);
     });
   }
 
@@ -556,8 +525,8 @@
 
   const charts = {
     "chart-calendar": calendarChart,
+    "chart-state": stateChart,
     "chart-alpha": alphaChart,
-    "chart-checks": checksChart,
   };
   for (const [id, draw] of Object.entries(charts)) {
     const node = document.getElementById(id);

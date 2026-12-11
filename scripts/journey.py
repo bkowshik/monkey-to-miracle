@@ -20,6 +20,9 @@ check_public() refuses to write a field outside that list.
 
 Per session it keeps:
 
+- the state of mind: theta, alpha and beta as shares of 4-30 Hz power, in the
+  eyes-closed rest before the meditation, in each seventh of the meditation
+  (about a minute), and in the eyes-closed rest after it;
 - alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
   median of each 15 s, to the nearest percent;
 - how far its eyes closing was from the timer's cue, to line the days up;
@@ -77,6 +80,11 @@ MAX_SERIES = 80  # no published list of numbers may be longer than this
 
 BLOCK_ORDER = ["open/pre", "closed/pre", "instructions", "meditation", "closed/post", "open/post"]
 BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
+# The rhythms that describe the state of mind, as shares of STATE_RANGE power. Delta is
+# left out: on a forehead electrode it is mostly eye movement, even with the eyes closed.
+STATE_BANDS = ("theta", "alpha", "beta")
+STATE_RANGE = (4, 30)
+MEDITATION_PARTS = 7  # the meditation is cut into this many equal parts, about a minute each
 
 
 def first_run(t, cond, start, stop, min_len):
@@ -178,6 +186,23 @@ def summarise(path: Path) -> dict:
         block_rows.append(row)
     by_name = {b["name"]: b for b in block_rows}
 
+    # State of mind: before, each part of the meditation, after. All with the eyes closed.
+    def state_at(a, z):
+        good = (t >= a) & (t + WIN_S <= z) & ~bad
+        if good.sum() < 5:
+            return dict.fromkeys(STATE_BANDS)
+        p = S[:, good].mean(axis=1)
+        total = p[(f >= STATE_RANGE[0]) & (f < STATE_RANGE[1])].sum()
+        return {b: r(p[(f >= BANDS[b][0]) & (f < BANDS[b][1])].sum() / total, 3) for b in STATE_BANDS}
+
+    state = None
+    if found:
+        m0, m1 = blocks["meditation"]
+        part = (m1 - m0) / MEDITATION_PARTS
+        spans = [blocks["closed/pre"], *((m0 + i * part, m0 + (i + 1) * part) for i in range(MEDITATION_PARTS)), blocks["closed/post"]]
+        points = [state_at(a, z) for a, z in spans]
+        state = {b: [pt[b] for pt in points] for b in STATE_BANDS}
+
     # Check 1: alpha reacts to the eyes.
     def ratio(closed, opened):
         c, o = alpha_power.get(closed), alpha_power.get(opened)
@@ -207,6 +232,8 @@ def summarise(path: Path) -> dict:
         "blocks": block_rows,
         # Bin i covers [i * step_s, (i + 1) * step_s) seconds from Record.
         "alpha": {"step_s": CURVE_BIN_S, "share": curve},
+        # Per band: [before, part 1 ... part 7 of the meditation, after], shares of STATE_RANGE power.
+        "state": state,
         "checks": {"reactivity": reactivity, "timing": timing},
     }
 
@@ -250,6 +277,7 @@ def public(s: dict) -> dict:
         "date": s["date"],
         "offset_s": s["offset_s"],
         "alpha": s["alpha"],
+        "state": s["state"],
         "checks": {
             "reactivity": {k: c["reactivity"][k] for k in ("pre", "post", "ok")},
             "baseline": {k: c["baseline"][k] for k in ("alpha_centre_hz", "median_centre_hz", "ok")},
@@ -264,7 +292,7 @@ PUBLIC_KEYS = {
     "updated", "sessions", "cues", "t", "label", "instructions_s", "thresholds", "days",
     *THRESHOLDS,
     # per session
-    "date", "offset_s", "alpha", "step_s", "share", "checks",
+    "date", "offset_s", "alpha", "step_s", "share", "state", *STATE_BANDS, "checks",
     # checks
     "reactivity", "pre", "post", "ok", "baseline", "alpha_centre_hz", "median_centre_hz",
     "timing", "drift_s", "blink_ratio",
