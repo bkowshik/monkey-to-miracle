@@ -18,6 +18,11 @@ recording's own units (ADC counts), and no curve is finer than 15 s. Only what
 the page draws is written: public() picks those fields from each summary.
 check_public() refuses to write a field outside that list.
 
+Each recording is first filtered with a 50 Hz notch and a 45 Hz low-pass, the
+filters Chords-Web applies when they are on. A session that was already
+filtered barely changes; one where mains hum got through (2026-12-11) can then
+be read like the rest.
+
 Per session it keeps:
 
 - the state of mind: theta, alpha and beta as shares of 4-30 Hz power, in the
@@ -54,6 +59,8 @@ STEP_S = 1  # spectrogram step (s)
 CURVE_BIN_S = 15  # the published alpha curve is one median per this many seconds
 ALPHA_EYES_CLOSED = 0.20  # alpha share above this = eyes closed
 BAD_PTP = 400  # a window swinging more than this (ADC counts) is a blink or movement
+NOTCH_HZ = 50  # mains frequency, removed before anything else
+LOWPASS_HZ = 45
 MARGIN_S = 5  # seconds trimmed after an edge, to skip the transition
 
 # The timer's cues, in seconds from its start (docs/session-timeline.md).
@@ -107,6 +114,13 @@ def r(x, nd=3):
     return round(float(x), nd) if nd else int(round(float(x)))
 
 
+def clean(x):
+    """The 50 Hz notch and 45 Hz low-pass, run forwards and backwards so nothing shifts in time."""
+    b, a = signal.iirnotch(NOTCH_HZ, 30, fs=FS)
+    sos = signal.butter(4, LOWPASS_HZ, btype="low", fs=FS, output="sos")
+    return signal.sosfiltfilt(sos, signal.filtfilt(b, a, x))
+
+
 def blink_times(x):
     """Times (s) of large slow deflections: blinks, on a forehead electrode."""
     b, a = signal.butter(2, [0.5, 6], btype="band", fs=FS)
@@ -118,7 +132,7 @@ def blink_times(x):
 
 def summarise(path: Path) -> dict:
     df = pd.read_csv(path)
-    x = df["Channel1"].to_numpy() * COUNTS_PER_UNIT
+    x = clean(df["Channel1"].to_numpy() * COUNTS_PER_UNIT)
     duration = len(x) / FS
     steps = np.diff(df["Counter"].to_numpy()) % 256
     samples_lost = int((steps - 1).sum())
