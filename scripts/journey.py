@@ -7,16 +7,22 @@ data stays out of git; this script reads it and writes a small summary,
 _data/journey.json, which Jekyll inlines into the Journey page. Run it after
 adding a recording and commit _data/journey.json.
 
+The summary is public, so it holds only coarse, relative numbers: shares of
+power, frequencies, ratios, times and counts. Nothing in it is in the
+recording's own units (ADC counts), and no curve is finer than 15 s or 0.5 Hz.
+check_public() refuses to write a field outside that list.
+
 Per session it keeps:
 
-- alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, in 4 s
-  windows, a 15 s running median kept every 5 s;
+- alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
+  median of each 15 s, to the nearest percent;
 - the eye edges found from that alpha, and the blocks cut from them;
 - three checks that the recording can be trusted:
   1. alpha reacts to the eyes: eyes-closed over eyes-open alpha power, before
      and after the meditation;
   2. the eyes-closed baseline repeats: alpha centre frequency, alpha share and
-     the spectrum of the eyes-closed rest before the meditation;
+     the spectrum of the eyes-closed rest before the meditation, in 0.5 Hz
+     bins, to the nearest 0.1% of power;
   3. the blocks match the timer: time from eyes closing to the final eyes
      opening against the timer's 706 s, and blinks per minute in each block.
 
@@ -36,8 +42,7 @@ FS = 500.0
 COUNTS_PER_UNIT = 2048  # recording scale: value = counts * 2 / 2**12
 WIN_S = 4  # spectrogram window (s); 0.25 Hz resolution
 STEP_S = 1  # spectrogram step (s)
-KEEP_EVERY_S = 5  # alpha curve resolution written to the page
-CURVE_MEDIAN_S = 15  # the page's alpha curve is a running median over this many seconds
+CURVE_BIN_S = 15  # the published alpha curve is one median per this many seconds
 ALPHA_EYES_CLOSED = 0.20  # alpha share above this = eyes closed
 BAD_PTP = 400  # a window swinging more than this (ADC counts) is a blink or movement
 MARGIN_S = 5  # seconds trimmed after an edge, to skip the transition
@@ -62,7 +67,9 @@ THRESHOLDS = {
     "blink_ratio_min": 3.0,  # eyes-open blink rate at least this many times eyes-closed
 }
 
-SPECTRUM_HZ = [i / WIN_S for i in range(1 * WIN_S, 30 * WIN_S + 1)]  # 1-30 Hz, 0.25 Hz bins
+SPECTRUM_BIN_HZ = 0.5
+SPECTRUM_HZ = [1 + SPECTRUM_BIN_HZ * (i + 0.5) for i in range(int(29 / SPECTRUM_BIN_HZ))]  # bin centres, 1-30 Hz
+MAX_SERIES = 80  # no published list may be longer than this
 
 BLOCK_ORDER = ["open/pre", "closed/pre", "instructions", "meditation", "closed/post", "open/post"]
 BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
@@ -139,6 +146,7 @@ def summarise(path: Path) -> dict:
     # Per-block numbers. Band shares and frequencies come from clean windows only.
     blinks = blink_times(x)
     spectrum = None
+    alpha_power = {}
     block_rows = []
     for name in BLOCK_ORDER:
         if name not in blocks:
@@ -148,31 +156,35 @@ def summarise(path: Path) -> dict:
         good = m & ~bad
         row = {
             "name": name,
-            "start": r(a, 1),
-            "end": r(z, 1),
-            "rejected": r(1 - good.sum() / max(m.sum(), 1)),
+            "start": r(a, 0),
+            "end": r(z, 0),
+            "rejected": r(1 - good.sum() / max(m.sum(), 1), 2),
             "blinks_per_min": r(((blinks >= a) & (blinks < z)).sum() / ((z - a) / 60), 1),
-            # Median over all windows, blinks included: the eyes-open blocks have too few clean ones.
-            "alpha_power": r(np.median(power(8, 12)[m]), 1) if m.any() else None,
         }
+        # Absolute alpha power is in ADC counts: used here for the check 1 ratio, never published.
+        # Median over all windows, blinks included: the eyes-open blocks have too few clean ones.
+        alpha_power[name] = float(np.median(power(8, 12)[m])) if m.any() else None
         if good.sum() >= 5:
             p = S[:, good].mean(axis=1)
             total = p[(f >= 1) & (f < 40)].sum()
             for band, (lo, hi_) in BANDS.items():
-                row[band] = r(p[(f >= lo) & (f < hi_)].sum() / total, 4)
+                row[band] = r(p[(f >= lo) & (f < hi_)].sum() / total, 3)
             am = (f >= 7) & (f <= 13)
             row["alpha_centre_hz"] = r((f[am] * p[am]).sum() / p[am].sum(), 2)
             row["alpha_peak_hz"] = r(f[am][np.argmax(p[am])], 2)
             if name == "closed/pre":
-                keep = (f >= 1) & (f <= 30)
-                spectrum = [r(v * 100, 3) for v in (p / total)[keep]]
+                share = p / total
+                spectrum = [
+                    r(share[(f >= c - SPECTRUM_BIN_HZ / 2) & (f < c + SPECTRUM_BIN_HZ / 2)].sum() * 100, 1)
+                    for c in SPECTRUM_HZ
+                ]
         block_rows.append(row)
     by_name = {b["name"]: b for b in block_rows}
 
     # Check 1: alpha reacts to the eyes.
     def ratio(closed, opened):
-        c, o = by_name.get(closed, {}).get("alpha_power"), by_name.get(opened, {}).get("alpha_power")
-        return r(c / o, 2) if c and o else None
+        c, o = alpha_power.get(closed), alpha_power.get(opened)
+        return r(c / o, 1) if c and o else None
 
     reactivity = {"pre": ratio("closed/pre", "open/pre"), "post": ratio("closed/post", "open/post")}
 
@@ -186,17 +198,18 @@ def summarise(path: Path) -> dict:
            for k in ("open/pre", "closed/pre", "closed/post", "open/post")},
     }
 
-    curve = pd.Series(alpha).rolling(CURVE_MEDIAN_S // STEP_S, center=True, min_periods=1).median().to_numpy()
-    keep = np.arange(0, len(t), KEEP_EVERY_S // STEP_S)
+    # One median per CURVE_BIN_S seconds, to the nearest percent.
+    curve = [r(np.median(alpha[(t >= a) & (t < a + CURVE_BIN_S)]), 2) for a in np.arange(0, t[-1], CURVE_BIN_S)]
     return {
         "date": path.stem,
-        "duration_s": r(duration, 1),
+        "duration_s": r(duration, 0),
         "samples_lost": samples_lost,
         "edges": {k: r(v, 0) for k, v in e.items()},
         # Shift that lines this session up with the timer: its eyes closed at the "Close your eyes" cue.
         "offset_s": r(e["close"] - CLOSE_CUE_S, 0) if e["close"] is not None else 0,
         "blocks": block_rows,
-        "alpha": {"t0": r(t[0], 1), "step_s": KEEP_EVERY_S, "share": [r(v) for v in curve[keep]]},
+        # Bin i covers [i * step_s, (i + 1) * step_s) seconds from Record.
+        "alpha": {"step_s": CURVE_BIN_S, "share": curve},
         # Eyes-closed rest before the meditation: % of 1-40 Hz power in each bin of SPECTRUM_HZ.
         "spectrum": spectrum,
         "checks": {"reactivity": reactivity, "timing": timing},
@@ -235,6 +248,37 @@ def grade(sessions: list[dict]) -> None:
         )
 
 
+# Every key the public summary may hold. check_public() refuses anything else.
+PUBLIC_KEYS = {
+    # top level
+    "updated", "sessions", "cues", "t", "label", "instructions_s", "spectrum_hz", "thresholds", "days",
+    *THRESHOLDS,
+    # per session
+    "date", "duration_s", "samples_lost", "edges", *("close", "play_open", "reclose", "final_open"),
+    "offset_s", "blocks", "alpha", "step_s", "share", "spectrum", "checks",
+    # per block
+    "name", "start", "end", "rejected", "blinks_per_min", *BANDS, "alpha_centre_hz", "alpha_peak_hz",
+    # checks
+    "reactivity", "pre", "post", "ok", "baseline", "alpha_share", "median_centre_hz",
+    "timing", "closed_span_s", "expected_span_s", "drift_s", "blink_ratio",
+    *(f"blinks_{k}" for k in ("open_pre", "closed_pre", "closed_post", "open_post")),
+}
+
+
+def check_public(node, path="") -> None:
+    """Raise if the summary holds a key outside PUBLIC_KEYS or a list longer than MAX_SERIES."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k not in PUBLIC_KEYS:
+                raise ValueError(f"{path}.{k} is not on the public list; add it to PUBLIC_KEYS only if it is coarse and relative")
+            check_public(v, f"{path}.{k}")
+    elif isinstance(node, list):
+        if len(node) > MAX_SERIES:
+            raise ValueError(f"{path} has {len(node)} values; the public limit is {MAX_SERIES}")
+        for i, v in enumerate(node):
+            check_public(v, f"{path}[{i}]")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--raw", type=Path, default=Path("data/raw"))
@@ -254,6 +298,7 @@ def main() -> None:
         "thresholds": THRESHOLDS,
         "days": sessions,
     }
+    check_public(data)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, separators=(",", ":")) + "\n")
     kb = args.out.stat().st_size / 1024

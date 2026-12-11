@@ -23,6 +23,7 @@
   const END = CUE["End of meditation"];
   const OPEN = CUE["Open your eyes"];
   const X_MAX = 840;
+  const STEP = days[0].alpha.step_s; // seconds per point of the alpha curve
 
   // Each day's colour steps from --day-old to --day-new by date, so the newest reads darkest.
   days.forEach((d, i) => {
@@ -272,7 +273,7 @@
       let path = "";
       let pen = false;
       d.alpha.share.forEach((v, i) => {
-        const t = d.alpha.t0 + i * d.alpha.step_s - s;
+        const t = (i + 0.5) * d.alpha.step_s - s; // bin centre
         if (v == null || t < 0 || t > X_MAX) {
           pen = false;
           return;
@@ -295,7 +296,7 @@
     let cursor = CLOSE + 30;
 
     function readout(t) {
-      t = Math.max(0, Math.min(X_MAX, Math.round(t / 5) * 5));
+      t = Math.max(0, Math.min(X_MAX, t));
       cursor = t;
       const px = x(t);
       cross.setAttribute("x1", px);
@@ -303,14 +304,14 @@
       cross.setAttribute("visibility", "visible");
       const rows = [];
       latestFirst.forEach((d) => {
-        const i = Math.round((t + shift(d) - d.alpha.t0) / d.alpha.step_s);
+        const i = Math.floor((t + shift(d)) / d.alpha.step_s);
         const v = d.alpha.share[i];
         const dot = dots[days.indexOf(d)];
         if (v == null) {
           dot.setAttribute("visibility", "hidden");
           return;
         }
-        dot.setAttribute("cx", px);
+        dot.setAttribute("cx", x((i + 0.5) * d.alpha.step_s - shift(d)));
         dot.setAttribute("cy", y(v));
         dot.setAttribute("visibility", "visible");
         rows.push({ color: d.color, value: pct(v), label: d.label });
@@ -332,7 +333,7 @@
     hit.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
-        readout(cursor + (e.key === "ArrowRight" ? 5 : -5) * (e.shiftKey ? 6 : 1));
+        readout(cursor + (e.key === "ArrowRight" ? 1 : -1) * STEP * (e.shiftKey ? 4 : 1));
       }
     });
     applyFocus();
@@ -438,13 +439,14 @@
     hit.addEventListener("pointermove", (e) => {
       const r = f.svg.getBoundingClientRect();
       const fx = x.invert(((e.clientX - r.left) / r.width) * f.width);
-      const i = Math.max(0, Math.min(hz.length - 1, Math.round((fx - hz[0]) * 4)));
+      const bin = hz[1] - hz[0];
+      const i = Math.max(0, Math.min(hz.length - 1, Math.round((fx - hz[0]) / bin)));
       const px = x(hz[i]);
       cross.setAttribute("x1", px);
       cross.setAttribute("x2", px);
       cross.setAttribute("visibility", "visible");
-      const rows = latestFirst.filter((d) => d.spectrum).slice(0, 10).map((d) => ({ color: d.color, value: `${d.spectrum[i].toFixed(2)}%`, label: d.label }));
-      tip.show(px, f.y1 + 50, `${hz[i].toFixed(2)} Hz`, rows);
+      const rows = latestFirst.filter((d) => d.spectrum).slice(0, 10).map((d) => ({ color: d.color, value: `${d.spectrum[i].toFixed(1)}%`, label: d.label }));
+      tip.show(px, f.y1 + 50, `${hz[i] - bin / 2}–${hz[i] + bin / 2} Hz`, rows);
     });
     hit.addEventListener("pointerleave", () => {
       cross.setAttribute("visibility", "hidden");
