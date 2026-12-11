@@ -151,7 +151,9 @@
     target.hidden = !items.length;
     for (const it of items) {
       const item = html("span", `key-item${it.strong ? " key-strong" : ""}`, null, target);
-      if (it.swatch) {
+      if (it.plain) {
+        // text only
+      } else if (it.swatch) {
         const sw = html("span", `key-swatch ${it.swatch}`, null, item);
         sw.setAttribute("aria-hidden", "true");
       } else if (it.shape) {
@@ -286,6 +288,7 @@
       }
     }
     legend(document.getElementById("calendar-legend"), [
+      { plain: true, strong: true, label: `${days.length} ${days.length === 1 ? "day" : "days"} of meditation` },
       { swatch: "cal-ok", label: "checks pass" },
       { swatch: "cal-flag", label: "look again" },
     ]);

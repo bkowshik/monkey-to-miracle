@@ -247,6 +247,8 @@ a { color: inherit; }
 }
 
 .prose .viz-intro { margin-top: 2.5rem; }
+/* One-line descriptions: they may run past the text column to the right, as far as the page edge. */
+.prose .viz-line { width: max-content; max-width: calc(50vw + 50% - 1rem); }
 
 .viz h2 { scroll-margin-top: 1rem; }
 
