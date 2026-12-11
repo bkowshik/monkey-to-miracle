@@ -1,0 +1,17 @@
+[project]
+name = "monkey-to-miracle"
+version = "0.1.0"
+description = "EEG recordings of a daily seven-minute meditation, and their analysis."
+requires-python = ">=3.13"
+dependencies = [
+    "ipykernel",
+    "mne",
+    "nbformat>=5.11.1",
+    "numpy",
+    "pandas",
+    "plotly",
+    "scipy",
+]
+
+[tool.uv]
+package = false
