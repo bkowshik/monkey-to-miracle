@@ -239,6 +239,8 @@ a { color: inherit; }
   --axis: #c9c5b8;
   --band-open: color-mix(in srgb, var(--muted-foreground) 13%, transparent);
   --band-meditation: color-mix(in srgb, var(--accent) 7%, transparent);
+  --heat-lo: #f1eff9;        /* heatmap: no alpha */
+  --heat-hi: #2c2188;        /* heatmap: 60% alpha or more */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -249,6 +251,8 @@ a { color: inherit; }
     --series-after: #e76624;
     --grid: #2e2d2a;
     --axis: #4a4843;
+    --heat-lo: #24232a;
+    --heat-hi: #d4ceff;
   }
 }
 
@@ -288,7 +292,16 @@ a { color: inherit; }
 .viz-chart .axis { stroke: var(--axis); stroke-width: 1; }
 .viz-chart .band-label { font-size: 10.5px; letter-spacing: 0.02em; }
 .viz-chart .line { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.15s; }
-.viz-chart .line.latest { stroke-width: 2.25; }
+.viz-chart .line-thin { stroke-width: 1.25; opacity: 0.55; }
+.viz-chart .line-context { stroke: var(--foreground); stroke-width: 1.25; }
+.viz-chart .line-median { stroke: var(--muted-foreground); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.viz-chart .line-selected { stroke: var(--day-new); stroke-width: 2.25; }
+.viz-chart .selected-rule { stroke: var(--day-new); stroke-width: 1; opacity: 0.45; }
+.viz-chart .selected-box { fill: none; stroke: var(--foreground); stroke-width: 1.5; }
+.viz-chart .selected-label { fill: var(--foreground); font-weight: 600; }
+.viz-chart .heat-cue { stroke: var(--background); stroke-width: 1; opacity: 0.7; }
+.viz-chart .cell-glyph { fill: #0b0b0b; font-size: 10px; font-weight: 700; pointer-events: none; }
+.viz-chart .hit-pointer { cursor: pointer; }
 .viz-chart .faded { opacity: 0.18; }
 .viz-chart .crosshair { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 2 3; }
 .viz-chart .threshold { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 4 4; }
@@ -320,6 +333,7 @@ a { color: inherit; }
 .viz-tip .tip-title { margin-bottom: 0.3rem; color: var(--foreground); font-weight: 600; }
 .viz-tip .tip-row { display: flex; align-items: center; gap: 0.45rem; }
 .viz-tip .tip-key { width: 0.9rem; height: 2px; border-radius: 1px; flex: none; }
+.viz-tip .tip-key-dash { background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 4px, transparent 4px 7px) !important; }
 .viz-tip .tip-value { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2.8rem; }
 
 /* Controls and legends */
@@ -357,7 +371,55 @@ a { color: inherit; }
 .viz-legend button, .viz-legend span.key-item { display: inline-flex; align-items: center; gap: 0.4rem; }
 .viz-legend button { padding: 0.15rem 0.6rem; font-variant-numeric: tabular-nums; }
 .viz-legend button[aria-pressed="true"] { color: var(--foreground); border-color: var(--muted-foreground); background: var(--muted); }
-.viz-legend .key-line { width: 1rem; height: 2.5px; border-radius: 2px; }
+.viz-legend .key-line { width: 1.1rem; height: 2.5px; border-radius: 2px; background: var(--key); }
+.viz-legend .key-dash { background: repeating-linear-gradient(90deg, var(--key) 0 5px, transparent 5px 8px); }
+.viz-legend .key-faint { height: 1.5px; opacity: 0.45; }
+.viz-legend .key-gradient {
+  width: 4.5rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--heat-lo), var(--heat-hi));
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* Filters: one row, kept in view while scrolling, scoping every chart below. */
+.viz-filters {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2rem 0 0;
+  padding: 0.6rem 0;
+  background: var(--background);
+  /* Paint the background edge to edge, so wide charts never show beside the bar. */
+  box-shadow: 0 0 0 100vmax var(--background);
+  clip-path: inset(0 -100vmax);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+}
+
+.viz-day { display: inline-flex; align-items: center; gap: 0.3rem; }
+.viz-day button, .viz-day select {
+  font: inherit;
+  color: var(--foreground);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+}
+.viz-day select { max-width: 15rem; cursor: pointer; }
+.viz-day button { cursor: pointer; line-height: 1.2; }
+.viz-day button:disabled { opacity: 0.35; cursor: default; }
+.viz-day button:not(:disabled):hover, .viz-day select:hover { background: var(--muted); }
+.viz-day :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.prose tr.is-selected td { color: var(--foreground); font-weight: 600; }
+.viz-details h3 { font-size: 1rem; }
 .viz-legend svg { flex: none; }
 
 /* Status table */

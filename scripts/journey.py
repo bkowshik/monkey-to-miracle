@@ -7,6 +7,11 @@ data stays out of git; this script reads it and writes a small summary,
 _data/journey.json, which Jekyll inlines into the Journey page. Run it after
 adding a recording and commit _data/journey.json.
 
+Each recording is summarised once and cached in data/processed/journey-cache/
+(local, like the raw data), so a daily run only reads the new recording. The
+cache is redone when the recording or this script changes; --rebuild redoes all.
+About 2.5 KB of summary per session: 100 sessions make a page of about 250 KB.
+
 The summary is public, so it holds only coarse, relative numbers: shares of
 power, frequencies, ratios, times and counts. Nothing in it is in the
 recording's own units (ADC counts), and no curve is finer than 15 s or 0.5 Hz.
@@ -30,6 +35,7 @@ The edge and block rules follow notebooks/02_compare_sessions.ipynb.
 """
 
 import argparse
+import hashlib
 import json
 from datetime import date
 from pathlib import Path
@@ -69,7 +75,7 @@ THRESHOLDS = {
 
 SPECTRUM_BIN_HZ = 0.5
 SPECTRUM_HZ = [1 + SPECTRUM_BIN_HZ * (i + 0.5) for i in range(int(29 / SPECTRUM_BIN_HZ))]  # bin centres, 1-30 Hz
-MAX_SERIES = 80  # no published list may be longer than this
+MAX_SERIES = 80  # no published list of numbers may be longer than this
 
 BLOCK_ORDER = ["open/pre", "closed/pre", "instructions", "meditation", "closed/post", "open/post"]
 BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
@@ -266,14 +272,14 @@ PUBLIC_KEYS = {
 
 
 def check_public(node, path="") -> None:
-    """Raise if the summary holds a key outside PUBLIC_KEYS or a list longer than MAX_SERIES."""
+    """Raise if the summary holds a key outside PUBLIC_KEYS or a list of numbers longer than MAX_SERIES."""
     if isinstance(node, dict):
         for k, v in node.items():
             if k not in PUBLIC_KEYS:
                 raise ValueError(f"{path}.{k} is not on the public list; add it to PUBLIC_KEYS only if it is coarse and relative")
             check_public(v, f"{path}.{k}")
     elif isinstance(node, list):
-        if len(node) > MAX_SERIES:
+        if len(node) > MAX_SERIES and not all(isinstance(v, dict) for v in node):
             raise ValueError(f"{path} has {len(node)} values; the public limit is {MAX_SERIES}")
         for i, v in enumerate(node):
             check_public(v, f"{path}[{i}]")
@@ -283,10 +289,25 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--raw", type=Path, default=Path("data/raw"))
     parser.add_argument("--out", type=Path, default=Path("_data/journey.json"))
+    parser.add_argument("--cache", type=Path, default=Path("data/processed/journey-cache"))
+    parser.add_argument("--rebuild", action="store_true", help="summarise every recording again")
     args = parser.parse_args()
 
     paths = sorted(args.raw.glob("*.csv"))
-    sessions = [summarise(p) for p in paths]
+    version = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]
+    args.cache.mkdir(parents=True, exist_ok=True)
+    sessions, fresh = [], []
+    for p in paths:
+        st = p.stat()
+        key = f"{version}-{st.st_size}-{int(st.st_mtime)}"
+        cached = args.cache / f"{p.stem}.json"
+        entry = json.loads(cached.read_text()) if cached.exists() and not args.rebuild else {}
+        if entry.get("key") != key:
+            entry = {"key": key, "summary": summarise(p)}
+            cached.write_text(json.dumps(entry))
+            fresh.append(p.stem)
+        sessions.append(entry["summary"])
+    print(f"summarised {len(fresh)} new or changed recording(s){': ' + ', '.join(fresh) if fresh else ''}; {len(paths) - len(fresh)} from cache")
     grade(sessions)
 
     data = {
@@ -302,8 +323,8 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, separators=(",", ":")) + "\n")
     kb = args.out.stat().st_size / 1024
-    print(f"{len(sessions)} session(s) -> {args.out} ({kb:.0f} KB)")
-    for s in sessions:
+    print(f"{len(sessions)} session(s) -> {args.out} ({kb:.0f} KB); the last {min(7, len(sessions))}:")
+    for s in sessions[-7:]:
         c = s["checks"]
         mark = lambda ok: "ok" if ok else "FLAG"  # noqa: E731
         print(

@@ -16,56 +16,90 @@ description: What the recordings show so far, session by session.
 
 <div class="viz" id="journey" hidden>
 
+  <div class="viz-filters" role="group" aria-label="Which sessions to show">
+    <div class="viz-toggle" id="range-toggle" role="group" aria-label="Date range">
+      <button type="button" data-range="7">7 days</button>
+      <button type="button" data-range="30">30 days</button>
+      <button type="button" data-range="90">90 days</button>
+      <button type="button" data-range="all" aria-pressed="true">All</button>
+    </div>
+    <div class="viz-day" role="group" aria-label="Selected session">
+      <button type="button" id="day-prev" aria-label="Earlier session">‹</button>
+      <select id="day-select" aria-label="Session"></select>
+      <button type="button" id="day-next" aria-label="Later session">›</button>
+    </div>
+  </div>
+
   <h2>Can each session be trusted?</h2>
+  <p>One column per session, oldest on the left. Click one to select it; the menu above picks one too.</p>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-chart" id="chart-strip" role="img" aria-label="Pass or flag for each check, one column per session"></div>
+  </figure>
   <div class="viz-table-wrap"><table class="viz-status" id="status-table">
-    <thead><tr><th>Session</th><th>1 · Alpha reacts</th><th>2 · Baseline repeats</th><th>3 · Timing holds</th></tr></thead>
+    <thead><tr><th>Check</th><th id="status-day">Session</th><th>Passes when</th></tr></thead>
     <tbody></tbody>
   </table></div>
 
   <h2>Alpha through the session</h2>
-  <p>Alpha (8–12 Hz) as a share of all 1–40 Hz power. It should sit high whenever the eyes are closed and drop when they open. Each line is one day, darker for more recent days.</p>
+  <p>Alpha (8–12 Hz) as a share of all 1–40 Hz power. It should sit high whenever the eyes are closed and drop when they open. The selected session is drawn bold over every other session, with the median of all of them dashed.</p>
   <div class="viz-controls">
-    <div class="viz-toggle" role="group" aria-label="Line up sessions on">
+    <div class="viz-toggle" id="align-toggle" role="group" aria-label="Line up sessions on">
       <span class="viz-toggle-label">Line up on</span>
       <button type="button" data-align="eyes" aria-pressed="true">Eyes closing</button>
       <button type="button" data-align="record" aria-pressed="false">Record</button>
     </div>
   </div>
   <figure class="viz-figure viz-wide">
-    <div class="viz-legend" id="day-legend" aria-label="Sessions"></div>
-    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share over each session, one line per day"></div>
+    <div class="viz-legend" id="alpha-legend"></div>
+    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share over the selected session, over every other session"></div>
     <figcaption>Shaded: eyes open, per the timer. One point per 15 s. Blinks pull the eyes-open stretches down.</figcaption>
+  </figure>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-legend" id="heat-legend"></div>
+    <div class="viz-chart" id="chart-heat" role="img" aria-label="Alpha share over every session in the range, one row per session"></div>
+    <figcaption>Every session, newest at the top. Each row is one session; the stronger the colour, the more alpha, so eyes-closed stretches show as strong bands. Click a row to select it.</figcaption>
   </figure>
 
   <h2>1 · Alpha rises when the eyes close</h2>
   <p>Alpha power with eyes closed, divided by alpha power with eyes open: once at the start, once at the end. If both are above 2×, the electrode was picking up brain rhythm for the whole session. It is a ratio, so the board's unknown gain cancels out.</p>
-  <figure class="viz-figure">
+  <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="react-legend"></div>
-    <div class="viz-chart" id="chart-react" role="img" aria-label="Eyes-closed over eyes-open alpha power per day, before and after the meditation"></div>
+    <div class="viz-chart" id="chart-react" role="img" aria-label="Eyes-closed over eyes-open alpha power per session, at the start and the end"></div>
   </figure>
 
   <h2>2 · The eyes-closed rest looks the same each day</h2>
-  <p>A person's alpha frequency barely moves from day to day. If it jumps, the electrode spot or the settings changed. If it holds, the days can be compared. The spectrum of the eyes-closed rest before the meditation:</p>
-  <figure class="viz-figure">
-    <div class="viz-chart" id="chart-spectrum" role="img" aria-label="Spectrum of the eyes-closed rest, one line per day"></div>
-    <figcaption>Share of 1–40 Hz power in each 0.5 Hz bin. Shaded: 8–12 Hz.</figcaption>
+  <p>A person's alpha frequency barely moves from day to day. If it jumps, the electrode spot or the settings changed. If it holds, the days can be compared.</p>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-chart" id="chart-centre" role="img" aria-label="Alpha centre frequency of the eyes-closed rest per session"></div>
+    <figcaption>Alpha centre: the power-weighted mean frequency in 7–13 Hz, in the eyes-closed rest before the meditation. Band: median of all sessions ± 0.5 Hz.</figcaption>
   </figure>
   <figure class="viz-figure">
-    <div class="viz-chart" id="chart-centre" role="img" aria-label="Alpha centre frequency of the eyes-closed rest per day"></div>
-    <figcaption>Alpha centre: the power-weighted mean frequency in 7–13 Hz. Band: median of all sessions ± 0.5 Hz.</figcaption>
+    <div class="viz-legend" id="spectrum-legend"></div>
+    <div class="viz-chart" id="chart-spectrum" role="img" aria-label="Spectrum of the eyes-closed rest, selected session over every other session"></div>
+    <figcaption>Spectrum of the same rest: share of 1–40 Hz power in each 0.5 Hz bin. Shaded: 8–12 Hz.</figcaption>
   </figure>
 
   <h2>3 · The blocks land where the timer says</h2>
-  <p>From the moment alpha shows my eyes closing to the moment it shows them opening at the end should take the timer's 706 s. The gap in each bar is where I opened my eyes to tap play. Blinks give a second, independent reading: many per minute with eyes open, almost none with them closed.</p>
+  <p>From the moment alpha shows my eyes closing to the moment it shows them opening at the end should take the timer's 706 s. Blinks give a second, independent reading: many per minute with eyes open, almost none with them closed.</p>
   <figure class="viz-figure viz-wide">
-    <div class="viz-chart" id="chart-timing" role="img" aria-label="Eyes-closed span per day against the timer's cues"></div>
-    <figcaption>Left: eyes closed, as alpha shows it, lined up on the eyes closing. Right: how far the final eyes opening landed from the timer's “Open your eyes” cue; shaded ± 5 s.</figcaption>
+    <div class="viz-chart" id="chart-drift" role="img" aria-label="Seconds between the final eyes opening and the timer's cue, per session"></div>
+    <figcaption>How far the final eyes opening landed from the timer's “Open your eyes” cue. Shaded: ± 5 s.</figcaption>
+  </figure>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-chart" id="chart-blinks" role="img" aria-label="Blinks per minute with eyes open over eyes closed, per session"></div>
+    <figcaption>Blinks per minute with eyes open, over blinks per minute with eyes closed. Dashed: the 3× pass line.</figcaption>
   </figure>
 
   <details class="viz-details">
     <summary>Every number, as a table</summary>
+    <h3>Each session in the range</h3>
+    <div class="viz-table-wrap"><table id="days-table">
+      <thead><tr><th>Session</th><th>Alpha jump, start · end</th><th>Alpha centre</th><th>Drift</th><th>Blinks, open ÷ closed</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <h3 id="block-table-title">Blocks of the selected session</h3>
     <div class="viz-table-wrap"><table id="block-table">
-      <thead><tr><th>Session</th><th>Block</th><th>From</th><th>To</th><th>Alpha share</th><th>Alpha centre</th><th>Blinks / min</th><th>Rejected</th></tr></thead>
+      <thead><tr><th>Block</th><th>From</th><th>To</th><th>Alpha share</th><th>Alpha centre</th><th>Blinks / min</th><th>Rejected</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </details>
