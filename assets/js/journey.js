@@ -712,6 +712,13 @@
     "chart-state": stateChart,
     "chart-alpha": alphaChart,
   };
+  // Labels are placed by their measured width, so draw again once the web fonts are in.
+  if (document.fonts && document.fonts.status !== "loaded") {
+    document.fonts.ready.then(() => {
+      for (const draw of Object.values(charts)) draw();
+      showPin();
+    });
+  }
   for (const [id, draw] of Object.entries(charts)) {
     const node = document.getElementById(id);
     draw();

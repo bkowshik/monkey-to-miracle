@@ -52,7 +52,9 @@ a { color: inherit; }
 
 .prose {
   width: 100%;
-  max-width: calc(65ch + 2rem);
+  /* 65 characters of the serif. In rem, not ch, so the column is the same width
+     before and after the web font loads and nothing jumps. */
+  max-width: calc(37.25rem + 2rem);
   margin: 0 auto;
   padding: 4.5rem 1rem 5rem;
   font-family: var(--serif);
