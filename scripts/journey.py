@@ -39,7 +39,8 @@ Per session it keeps:
   3. the blocks match the timer: time from eyes closing to the final eyes
      opening against the timer's 706 s, and blinks per minute in each block.
 
-The edge and block rules follow notebooks/02_compare_sessions.ipynb.
+The edge and block rules follow notebooks/02_compare_sessions.ipynb. Where a
+detected eye edge is plainly wrong, MANUAL_EDGES sets it by hand for that day.
 """
 
 import argparse
@@ -75,6 +76,12 @@ CLOSE_CUE_S, OPEN_CUE_S = 60, 766
 INSTRUCTIONS_S = 46
 AUDIO_S = INSTRUCTIONS_S + 7 * 60
 TIMER_END_CUE_S = 646
+
+# Eye edges set by hand (seconds from Record), where the recording shows the detected one is wrong.
+MANUAL_EDGES = {
+    # Detected at 37 s: few blinks lifted the alpha share, but alpha power only rises at about 70 s, after the cue.
+    "2026-12-15": {"close": 70},
+}
 
 THRESHOLDS = {
     "reactivity_min": 2.0,  # eyes-closed alpha at least this many times eyes-open
@@ -149,12 +156,13 @@ def summarise(path: Path) -> dict:
     alpha = power(8, 12) / power(1, 40)
     alpha_smooth = pd.Series(alpha).rolling(5, center=True, min_periods=1).median().to_numpy()
 
-    # Eye edges, from alpha.
+    # Eye edges, from alpha, unless set by hand.
     hi = alpha_smooth > ALPHA_EYES_CLOSED
-    e = {"close": first_run(t, hi, 20, 150, 10)}
-    e["play_open"] = first_run(t, ~hi, e["close"] + 60, 300, 5) if e["close"] is not None else None
-    e["reclose"] = first_run(t, hi, e["play_open"], 330, 10) if e["play_open"] is not None else None
-    e["final_open"] = first_run(t, ~hi, OPEN_CUE_S - 20, t[-1], 5)
+    manual = MANUAL_EDGES.get(path.stem, {})
+    e = {"close": manual.get("close", first_run(t, hi, 20, 150, 10))}
+    e["play_open"] = manual.get("play_open", first_run(t, ~hi, e["close"] + 60, 300, 5) if e["close"] is not None else None)
+    e["reclose"] = manual.get("reclose", first_run(t, hi, e["play_open"], 330, 10) if e["play_open"] is not None else None)
+    e["final_open"] = manual.get("final_open", first_run(t, ~hi, OPEN_CUE_S - 20, t[-1], 5))
     found = all(v is not None for v in e.values())
 
     blocks = {}
