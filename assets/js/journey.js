@@ -30,10 +30,26 @@
   const X_MAX = 840;
   const STEP = days[0].alpha.step_s; // seconds per point of the alpha curve
 
+  // Each check: its numbers for the tooltip, and its rule for the calendar's caption, with the limits from the data.
   const CHECKS = [
-    { key: "reactivity", label: "Alpha reacts", value: (c) => `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}` },
-    { key: "baseline", label: "Rhythm holds", value: (c) => `${c.baseline.alpha_centre_hz ?? "–"} Hz` },
-    { key: "timing", label: "Timing holds", value: (c) => `${signed(c.timing.drift_s)} s · blinks ${times(c.timing.blink_ratio)}` },
+    {
+      key: "reactivity",
+      label: "Alpha reacts",
+      value: (c) => `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}`,
+      rule: () => `at least ${T.reactivity_min}× stronger with eyes closed, ${T.reactivity_post_min}× after the meditation`,
+    },
+    {
+      key: "baseline",
+      label: "Rhythm holds",
+      value: (c) => `${c.baseline.alpha_centre_hz ?? "–"} Hz`,
+      rule: () => `alpha within ${T.centre_band_hz} Hz of my usual ${last.checks.baseline.median_centre_hz?.toFixed(1) ?? "–"} Hz`,
+    },
+    {
+      key: "timing",
+      label: "Timing holds",
+      value: (c) => `${signed(c.timing.drift_s)} s · blinks ${times(c.timing.blink_ratio)}`,
+      rule: () => `eyes closed for ${mmss(OPEN - CLOSE)} ± ${T.timing_s} s, at least ${T.blink_ratio_min}× the blinks when open`,
+    },
   ];
 
   for (const d of days) {
@@ -288,9 +304,16 @@
       }
     }
     legend(document.getElementById("calendar-legend"), [
-      { swatch: "cal-ok", label: "checks pass" },
-      { swatch: "cal-flag", label: "look again" },
+      { swatch: "cal-ok", label: `good recording: passes all ${CHECKS.length} checks` },
+      { swatch: "cal-flag", label: "look again: misses at least one" },
     ]);
+    const caption = document.getElementById("calendar-checks");
+    caption.replaceChildren();
+    for (const c of CHECKS) {
+      const line = html("div", null, null, caption);
+      html("strong", null, c.label, line);
+      line.append(`: ${c.rule()}`);
+    }
   }
 
   // ---------- alpha through the sitting ----------
