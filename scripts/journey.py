@@ -39,8 +39,10 @@ Per session it keeps:
   3. the blocks match the timer: time from eyes closing to the final eyes
      opening against the timer's 706 s, and blinks per minute in each block.
 
-The edge and block rules follow notebooks/02_compare_sessions.ipynb. Where a
-detected eye edge is plainly wrong, MANUAL_EDGES sets it by hand for that day.
+The edge and block rules follow notebooks/02_compare_sessions.ipynb, except that
+eyes closing and the final eyes opening are searched for from their cues on: the
+timer starts after the recording, so neither can come sooner. Where a detected
+eye edge is plainly wrong, MANUAL_EDGES sets it by hand for that day.
 """
 
 import argparse
@@ -60,6 +62,7 @@ STEP_S = 1  # spectrogram step (s)
 CURVE_BIN_S = 15  # the published alpha curve is one median per this many seconds
 ALPHA_EYES_CLOSED = 0.20  # alpha share above this = eyes closed
 BAD_PTP = 400  # a window swinging more than this (ADC counts) is a blink or movement
+BLINK_MADS = 10  # a blink is this many robust SDs high; at 5, eyes-closed ripples counted as blinks
 NOTCH_HZ = 50  # mains frequency, removed before anything else
 LOWPASS_HZ = 45
 MARGIN_S = 5  # seconds trimmed after an edge, to skip the transition
@@ -78,15 +81,13 @@ AUDIO_S = INSTRUCTIONS_S + 7 * 60
 TIMER_END_CUE_S = 646
 
 # Eye edges set by hand (seconds from Record), where the recording shows the detected one is wrong.
-MANUAL_EDGES = {
-    # Detected at 37 s: few blinks lifted the alpha share, but alpha power only rises at about 70 s, after the cue.
-    "2026-12-15": {"close": 70},
-}
+MANUAL_EDGES = {}  # e.g. {"2026-12-15": {"close": 70}}
 
 THRESHOLDS = {
-    "reactivity_min": 2.0,  # eyes-closed alpha at least this many times eyes-open
+    "reactivity_min": 2.0,  # before: eyes-closed alpha at least this many times eyes-open
+    "reactivity_post_min": 1.5,  # after: lower, because alpha fades through the sitting
     "centre_band_hz": 0.5,  # alpha centre within this of the median of all sessions
-    "timing_s": 5,  # eyes closed for 706 s, give or take this
+    "timing_s": 10,  # eyes closed for 706 s, give or take this; alpha only places an edge to a few seconds
     "blink_ratio_min": 3.0,  # eyes-open blink rate at least this many times eyes-closed
 }
 
@@ -133,7 +134,7 @@ def blink_times(x):
     b, a = signal.butter(2, [0.5, 6], btype="band", fs=FS)
     y = signal.filtfilt(b, a, x)
     mad = 1.4826 * np.median(np.abs(y - np.median(y)))
-    peaks, _ = signal.find_peaks(np.abs(y), height=5 * mad, distance=int(0.3 * FS))
+    peaks, _ = signal.find_peaks(np.abs(y), height=BLINK_MADS * mad, distance=int(0.3 * FS))
     return peaks / FS
 
 
@@ -159,10 +160,10 @@ def summarise(path: Path) -> dict:
     # Eye edges, from alpha, unless set by hand.
     hi = alpha_smooth > ALPHA_EYES_CLOSED
     manual = MANUAL_EDGES.get(path.stem, {})
-    e = {"close": manual.get("close", first_run(t, hi, 20, 150, 10))}
+    e = {"close": manual.get("close", first_run(t, hi, CLOSE_CUE_S, 150, 10))}
     e["play_open"] = manual.get("play_open", first_run(t, ~hi, e["close"] + 60, 300, 5) if e["close"] is not None else None)
     e["reclose"] = manual.get("reclose", first_run(t, hi, e["play_open"], 330, 10) if e["play_open"] is not None else None)
-    e["final_open"] = manual.get("final_open", first_run(t, ~hi, OPEN_CUE_S - 20, t[-1], 5))
+    e["final_open"] = manual.get("final_open", first_run(t, ~hi, OPEN_CUE_S, t[-1], 5))
     found = all(v is not None for v in e.values())
 
     blocks = {}
@@ -268,8 +269,13 @@ def grade(sessions: list[dict]) -> None:
     median_centre = float(np.median(centres)) if centres else None
     for s in sessions:
         c = s["checks"]
-        rx = [v for v in c["reactivity"].values() if v is not None]
-        c["reactivity"]["ok"] = len(rx) == 2 and min(rx) >= T["reactivity_min"]
+        pre, post = c["reactivity"]["pre"], c["reactivity"]["post"]
+        c["reactivity"]["ok"] = (
+            pre is not None
+            and post is not None
+            and pre >= T["reactivity_min"]
+            and post >= T["reactivity_post_min"]
+        )
 
         b = base[s["date"]]
         centre = b.get("alpha_centre_hz")
