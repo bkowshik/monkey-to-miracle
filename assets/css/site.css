@@ -425,11 +425,12 @@ a { color: inherit; }
 .calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; }
 .calendar .viz-chart { flex: 0 1 auto; width: auto; max-width: 100%; }
 .calendar figcaption { flex: 1 1 21rem; margin-top: 0; }
-#calendar-key { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1.25rem; margin: 0; }
-#calendar-key dt { color: var(--foreground); white-space: nowrap; }
+#calendar-key { display: grid; grid-template-columns: auto auto; width: fit-content; row-gap: 0.3rem; margin: 0; }
+#calendar-key dt { padding-right: 1.25rem; color: var(--foreground); white-space: nowrap; }
 #calendar-key dd { margin: 0; }
 #calendar-key .key-swatch { display: inline-block; margin-right: 0.45rem; }
-#calendar-key :nth-child(3), #calendar-key :nth-child(4) { margin-bottom: 0.45rem; } /* the colours, then the checks */
+/* A line between what the colours mean and the checks; padding, not a column gap, keeps it unbroken. */
+#calendar-key > :nth-child(3), #calendar-key > :nth-child(4) { padding-bottom: 0.6rem; margin-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
 .viz-chart .cal-cell { stroke: var(--background); stroke-width: 1; }
 .viz-chart .cal-none { fill: var(--muted); }
 .viz-chart .cal-ahead { fill: none; stroke: var(--border); stroke-width: 1; }
