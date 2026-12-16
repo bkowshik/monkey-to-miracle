@@ -674,14 +674,14 @@
   }
 
   // How alpha's move compares with published studies, and whether there are enough days to trust it.
-  // Reviews of meditation EEG most often find alpha rising (Lomas et al., 2015).
+  // Against rest, studies find alpha up, down and unchanged (Lieberman et al., 2025).
   const EARLY = 14; // days before a pattern is worth trusting
   function stateContext() {
     const [before, , after] = phases("alpha").map((v) => Math.round(v * 100));
     const net = Math.abs(after - before) < 2 ? 0 : after - before;
     const n = days.length;
     const parts = [];
-    if (net) parts.push(net > 0 ? "Studies most often find alpha rising too" : "Studies more often find alpha rising");
+    if (net) parts.push("Studies are split on which way alpha goes");
     if (n < EARLY) parts.push(`${n} ${n === 1 ? "day is" : "days are"} too few to be sure`);
     return parts.length ? ` ${parts.join("; ")}.` : "";
   }
