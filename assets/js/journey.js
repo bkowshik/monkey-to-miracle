@@ -30,25 +30,25 @@
   const X_MAX = 840;
   const STEP = days[0].alpha.step_s; // seconds per point of the alpha curve
 
-  // Each check: its numbers for the tooltip, and its rule for the calendar's caption, with the limits from the data.
+  // Each check: its numbers for the tooltip, and its rule for the calendar's key, with the limits from the data.
   const CHECKS = [
     {
       key: "reactivity",
       label: "Alpha reacts",
       value: (c) => `${times(c.reactivity.pre)} · ${times(c.reactivity.post)}`,
-      rule: () => `at least ${T.reactivity_min}× stronger with eyes closed, ${T.reactivity_post_min}× after the meditation`,
+      rule: () => `${T.reactivity_min}× stronger with eyes closed, ${T.reactivity_post_min}× after`,
     },
     {
       key: "baseline",
       label: "Rhythm holds",
       value: (c) => `${c.baseline.alpha_centre_hz ?? "–"} Hz`,
-      rule: () => `alpha within ${T.centre_band_hz} Hz of my usual ${last.checks.baseline.median_centre_hz?.toFixed(1) ?? "–"} Hz`,
+      rule: () => `alpha at ${last.checks.baseline.median_centre_hz?.toFixed(1) ?? "–"} ± ${T.centre_band_hz} Hz`,
     },
     {
       key: "timing",
       label: "Timing holds",
       value: (c) => `${signed(c.timing.drift_s)} s · blinks ${times(c.timing.blink_ratio)}`,
-      rule: () => `eyes closed for ${mmss(OPEN - CLOSE)} ± ${T.timing_s} s, at least ${T.blink_ratio_min}× the blinks when open`,
+      rule: () => `eyes closed ${mmss(OPEN - CLOSE)} ± ${T.timing_s} s, ${T.blink_ratio_min}× fewer blinks`,
     },
   ];
 
@@ -169,9 +169,6 @@
       const item = html("span", `key-item${it.strong ? " key-strong" : ""}`, null, target);
       if (it.plain) {
         // text only
-      } else if (it.swatch) {
-        const sw = html("span", `key-swatch ${it.swatch}`, null, item);
-        sw.setAttribute("aria-hidden", "true");
       } else if (it.shape) {
         marker(el("svg", { width: 14, height: 14, viewBox: "0 0 14 14" }, item), it.shape, 7, 7, 4.5, it.color);
       } else {
@@ -252,7 +249,7 @@
     const weeks = Math.round((lastWeek - firstWeek) / (7 * DAY_MS)) + 1;
     const labelW = 30;
     const CELL = 16;
-    box.style.flexBasis = `${labelW + weeks * (CELL + 3)}px`; // no wider than its squares, so the checks fit beside it
+    box.style.flexBasis = `${labelW + weeks * (CELL + 3)}px`; // no wider than its squares, so the key fits beside it
     const width = Math.max(280, box.clientWidth);
     const cell = Math.max(6, Math.min(CELL, Math.floor((width - labelW) / weeks) - 3));
     const gap = cell >= 10 ? 3 : 2;
@@ -305,17 +302,17 @@
         });
       }
     }
-    legend(document.getElementById("calendar-legend"), [
-      { swatch: "cal-ok", label: `good recording: passes all ${CHECKS.length} checks` },
-      { swatch: "cal-flag", label: "look again: misses at least one" },
-    ]);
-    const caption = document.getElementById("calendar-checks");
-    caption.replaceChildren();
-    for (const c of CHECKS) {
-      const line = html("div", null, null, caption);
-      html("strong", null, c.label, line);
-      line.append(`: ${c.rule()}`);
-    }
+    const key = document.getElementById("calendar-key");
+    key.replaceChildren();
+    const row = (name, text, swatch) => {
+      const dt = html("dt", null, null, key);
+      if (swatch) html("span", `key-swatch ${swatch}`, null, dt).setAttribute("aria-hidden", "true");
+      dt.append(name);
+      html("dd", null, text, key);
+    };
+    row("Green", `good: passes all ${CHECKS.length} checks`, "cal-ok");
+    row("Amber", "look again: misses one or more", "cal-flag");
+    for (const c of CHECKS) row(c.label, c.rule());
   }
 
   // ---------- alpha through the sitting ----------
@@ -646,15 +643,10 @@
       longest = Math.max(longest, run);
     }
     const ok = days.filter((d) => d.ok).length;
-    const sat = n === 1
-      ? `1 day so far, ${last.label}: the habit starts here`
-      : missed
-        ? `${n} days, ${days[0].label} to ${last.label}, ${missed} missed and a longest run of ${longest}: a sitting on ${Math.round((n / span) * 100)}% of days`
-        : `${n} days, ${days[0].label} to ${last.label}, none missed: the habit is unbroken so far`;
-    const checks = n === 1
-      ? (ok ? "The recording passes every check" : "The recording needs a second look")
-      : ok === n ? "Every recording passes its checks" : `${ok} of ${n} recordings ${ok === 1 ? "passes" : "pass"} every check, and the amber ${n - ok === 1 ? "day needs" : "days need"} a second look`;
-    return `${sat}. ${checks}.`;
+    if (n === 1) return `1 sitting so far, on ${last.label}. ${ok ? "The recording is good" : "The recording needs a second look"}.`;
+    const sat = missed ? `${n} sittings in ${span} days${longest > 1 ? `, ${longest} in a row at best` : ""}` : `${n} days in a row`;
+    const good = ok === n ? "Every recording is good" : `${ok} of ${n} recordings ${ok === 1 ? "is" : "are"} good`;
+    return `${sat}. ${good}.`;
   }
 
   function sensorInsight() {
@@ -662,34 +654,23 @@
     const pre = median(jumps.map((j) => j.pre));
     const post = median(jumps.map((j) => j.post));
     if (pre == null || post == null) return "";
+    const fact = `${across}, closing them made it ${times(pre)} stronger before the meditation and ${times(post)} after`;
     const weakPre = (v) => v == null || v < T.reactivity_min;
     const weakPost = (v) => v == null || v < T.reactivity_post_min;
-    const fact = `${across}, it was ${times(pre)} stronger with eyes closed than open before the meditation and ${times(post)} after; a working sensor shows at least ${T.reactivity_min}× before and ${T.reactivity_post_min}× after.`;
-    if (weakPre(pre) || weakPost(post)) return `${fact} That is too weak to trust the rhythms below yet.`;
-    const count = (n) => `${n} ${n === 1 ? "day" : "days"}`;
-    const once = jumps.filter((j) => weakPre(j.pre) !== weakPost(j.post)).length; // short before or after, not both
-    const both = jumps.filter((j) => weakPre(j.pre) && weakPost(j.post)).length;
-    const hears = "the sensor is hearing the brain, and the rhythms below are worth reading";
-    if (both) return `${fact} It fell short both times on ${count(both)}. On the other ${days.length - both}, ${hears}.`;
-    if (once) return `${fact} On ${count(once)} one of the two fell short, but every day reached it at least once. So ${hears}.`;
-    return `${fact} So ${hears}.`;
+    if (weakPre(pre) || weakPost(post)) return `${fact}. That is too weak to trust the rhythms below yet.`;
+    const both = jumps.filter((j) => weakPre(j.pre) && weakPost(j.post)).length; // days that fell short before and after
+    if (both) return `${fact}. ${both} ${both === 1 ? "day" : "days"} fell short both times.`;
+    return `${fact}, so the sensor is hearing the brain.`;
   }
 
-  // "falls from 70% at rest before to 65% during meditation and 59% at rest after", by the shape of the three numbers.
-  function movement(values, named) {
+  // "falls from 70% to 59%", before to after; the chart itself gives the number during meditation.
+  function movement(values) {
     const [b, d, a] = values.map((v) => Math.round(v * 100));
-    const B = `${b}%${named ? " at rest before" : ""}`;
-    const D = `${d}%${named ? " during meditation" : ""}`;
-    const A = `${a}%${named ? " at rest after" : ""}`;
-    const dir = (x) => (Math.abs(x) < 2 ? 0 : Math.sign(x)); // under two points is no change
-    const one = dir(d - b);
-    const two = dir(a - d);
     const verb = (x) => (x > 0 ? "rises" : "falls");
-    if (!one && !two) return dir(a - b) ? `${verb(a - b)} from ${B} to ${A}` : `holds near ${b}%${named ? " throughout" : ""}`;
-    if (!one) return `holds near ${b}%${named ? " through meditation" : ""}, then ${verb(two)} to ${A}`;
-    if (!two) return `${verb(one)} from ${B} to ${D} and holds${named ? " after" : ""}`;
-    if (one === two) return named ? `${verb(one)} from ${B} to ${D} and ${A}` : `${verb(one)} from ${B} to ${D} to ${A}`;
-    return `${verb(one)} from ${B} to ${D}, then ${verb(two)} to ${A}`;
+    const moved = (x) => Math.abs(x) >= 2; // under two points is no change
+    if (moved(a - b)) return `${verb(a - b)} from ${b}% to ${a}%`;
+    if (moved(d - b)) return `${verb(d - b)} from ${b}% to ${d}%, then returns to ${a}%`;
+    return `holds near ${b}%`;
   }
 
   // How alpha's move compares with published studies, and whether there are enough days to trust it.
@@ -700,7 +681,7 @@
     const net = Math.abs(after - before) < 2 ? 0 : after - before;
     const n = days.length;
     const parts = [];
-    if (net) parts.push(net > 0 ? "Studies of meditation most often find alpha rising too" : "Studies of meditation more often find alpha rising");
+    if (net) parts.push(net > 0 ? "Studies most often find alpha rising too" : "Studies more often find alpha rising");
     if (n < EARLY) parts.push(`${n} ${n === 1 ? "day is" : "days are"} too few to be sure`);
     return parts.length ? ` ${parts.join("; ")}.` : "";
   }
@@ -715,7 +696,7 @@
     if (bands.length < 2) return "";
     if (Math.round(bands[0].range * 100) < 2) return `${across}, the three rhythms hold steady from rest, through meditation, to rest after.`;
     const [first, second] = bands;
-    return `${across}, ${first.name}'s share ${movement(first.v, true)}, while ${second.name}'s ${movement(second.v, false)}.${stateContext()}`;
+    return `${across}, ${first.name}'s share ${movement(first.v)} and ${second.name}'s ${movement(second.v)}.${stateContext()}`;
   }
 
   for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight })) {
