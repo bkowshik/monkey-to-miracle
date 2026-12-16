@@ -633,19 +633,21 @@
   }
 
   function sensorInsight() {
-    const pre = median(days.map((d) => d.checks.reactivity.pre));
-    const post = median(days.map((d) => d.checks.reactivity.post));
+    const jumps = days.map((d) => d.checks.reactivity);
+    const pre = median(jumps.map((j) => j.pre));
+    const post = median(jumps.map((j) => j.post));
     if (pre == null || post == null) return "";
-    const short = days.filter((d) => !d.checks.reactivity.ok).length;
+    const weak = (v) => v == null || v < T.reactivity_min;
     const bar = `${T.reactivity_min}×`.replace(".0×", "×");
-    const fact = `${across}, it was ${times(pre)} stronger with eyes closed than open before the meditation and ${times(post)} after; ${bar} or more is a working sensor${short ? `, and it fell short on ${short} ${short === 1 ? "day" : "days"}` : ""}.`;
-    const rest = days.length - short;
-    const meaning = pre < T.reactivity_min || post < T.reactivity_min
-      ? "That is too weak to trust the rhythms below yet."
-      : short
-        ? `So the sensor is hearing the brain, and the rhythms below are worth reading on the other ${rest} ${rest === 1 ? "day" : "days"}.`
-        : "So the sensor is hearing the brain, and the rhythms below are worth reading.";
-    return `${fact} ${meaning}`;
+    const fact = `${across}, it was ${times(pre)} stronger with eyes closed than open before the meditation and ${times(post)} after; ${bar} or more is a working sensor.`;
+    if (weak(pre) || weak(post)) return `${fact} That is too weak to trust the rhythms below yet.`;
+    const count = (n) => `${n} ${n === 1 ? "day" : "days"}`;
+    const once = jumps.filter((j) => weak(j.pre) !== weak(j.post)).length; // short before or after, not both
+    const both = jumps.filter((j) => weak(j.pre) && weak(j.post)).length;
+    const hears = "the sensor is hearing the brain, and the rhythms below are worth reading";
+    if (both) return `${fact} It fell short both times on ${count(both)}. On the other ${days.length - both}, ${hears}.`;
+    if (once) return `${fact} On ${count(once)} one of the two fell short, but every day reached it at least once. So ${hears}.`;
+    return `${fact} So ${hears}.`;
   }
 
   // "falls from 70% at rest before to 65% during meditation and 59% at rest after", by the shape of the three numbers.
@@ -665,39 +667,30 @@
     return `${verb(one)} from ${B} to ${D}, then ${verb(two)} to ${A}`;
   }
 
-  // What the two rhythms that moved most say about the mind, from rest before to rest after.
-  // Reviews of meditation EEG most often find alpha and theta rising (Lomas et al., 2015).
-  const ENDS = {
-    theta: ["more inward, or drowsier", "less inward"],
-    alpha: ["more relaxed", "less relaxed"],
-    beta: ["more alert", "less busy"],
-  };
+  // How alpha's move compares with published studies, and whether there are enough days to trust it.
+  // Reviews of meditation EEG most often find alpha rising (Lomas et al., 2015).
   const EARLY = 14; // days before a pattern is worth trusting
-  function stateMeaning(bands) {
-    const net = (b) => {
-      const x = Math.round(b.v[2] * 100) - Math.round(b.v[0] * 100);
-      return Math.abs(x) < 2 ? 0 : Math.sign(x);
-    };
-    const moved = bands.filter(net);
+  function stateContext() {
+    const [before, , after] = phases("alpha").map((v) => Math.round(v * 100));
+    const net = Math.abs(after - before) < 2 ? 0 : after - before;
     const n = days.length;
-    const early = n < EARLY ? `${n} ${n === 1 ? "day is" : "days are"} too few to be sure` : "";
-    if (!moved.length) return `That reads as a mind that ends where it began${early ? `, though ${early}` : ""}.`;
-    const ends = moved.map((b) => ENDS[b.name][net(b) > 0 ? 0 : 1]).join(" and ");
-    const ref = moved.find((b) => b.name === "alpha") || moved.find((b) => b.name === "theta");
-    const studies = !ref ? "" : net(ref) > 0 ? ", as studies of meditation most often find" : `, where studies of meditation more often find ${ref.name} rising`;
-    return `That reads as a mind ending each sitting ${ends}${studies}${early ? `; ${early}` : ""}.`;
+    const parts = [];
+    if (net) parts.push(net > 0 ? "Studies of meditation most often find alpha rising too" : "Studies of meditation more often find alpha rising");
+    if (n < EARLY) parts.push(`${n} ${n === 1 ? "day is" : "days are"} too few to be sure`);
+    return parts.length ? ` ${parts.join("; ")}.` : "";
   }
 
+  // The two rhythms that moved most. Shares, not amounts: one can rise only because another falls.
   function stateInsight() {
     if (!days.some((d) => d.state)) return "";
     const bands = STATE.map((b) => {
       const v = phases(b.key);
-      return { name: b.key, gloss: b.title.split(" · ")[1], v, range: Math.max(...v) - Math.min(...v) };
+      return { name: b.key, v, range: Math.max(...v) - Math.min(...v) };
     }).filter((b) => b.v.every((q) => q != null)).sort((p, q) => q.range - p.range);
     if (bands.length < 2) return "";
     if (Math.round(bands[0].range * 100) < 2) return `${across}, the three rhythms hold steady from rest, through meditation, to rest after.`;
     const [first, second] = bands;
-    return `${across}, ${first.name} (${first.gloss}) ${movement(first.v, true)}, while ${second.name} (${second.gloss}) ${movement(second.v, false)}. ${stateMeaning([first, second])}`;
+    return `${across}, ${first.name}'s share ${movement(first.v, true)}, while ${second.name}'s ${movement(second.v, false)}.${stateContext()}`;
   }
 
   for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight })) {

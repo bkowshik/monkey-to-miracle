@@ -1,6 +1,6 @@
 # 🐒 ✨
 
-[Journey](journey/) · [Timer](timer/)
+[Journey](journey/) · [Timer](timer/) · [Stream](https://chords.upsidedownlabs.tech/stream)
 
 I meditated long before I worked with EEG, and felt what it did for me before I could measure anything. Now that I work on brain-computer interfaces, I am putting the two together: I sit for a seven-minute meditation, an EEG board records before, during and after, and I keep the recordings.
 
