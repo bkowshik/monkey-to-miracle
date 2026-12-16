@@ -251,8 +251,10 @@
     const lastWeek = weekStart(end);
     const weeks = Math.round((lastWeek - firstWeek) / (7 * DAY_MS)) + 1;
     const labelW = 30;
+    const CELL = 16;
+    box.style.flexBasis = `${labelW + weeks * (CELL + 3)}px`; // no wider than its squares, so the checks fit beside it
     const width = Math.max(280, box.clientWidth);
-    const cell = Math.max(6, Math.min(16, Math.floor((width - labelW) / weeks) - 3));
+    const cell = Math.max(6, Math.min(CELL, Math.floor((width - labelW) / weeks) - 3));
     const gap = cell >= 10 ? 3 : 2;
     const f = frame(box, 18 + 7 * (cell + gap), { t: 18, r: 0, b: 0, l: labelW });
     const tip = tooltip(box);
