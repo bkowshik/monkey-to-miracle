@@ -172,7 +172,9 @@ a { color: inherit; }
 
 /* Home: the README's emoji title is the hero */
 
-.home .prose h1 { font-size: 3.5rem; margin-bottom: 2rem; }
+/* As wide as the emojis, so they tilt under the pointer the way they do on the other pages. */
+.home .prose h1 { width: fit-content; font-size: 3.5rem; margin-bottom: 2rem; transition: transform 0.15s; }
+.home .prose h1:hover { transform: rotate(-6deg); }
 
 .home .prose h2 {
   font-size: 1.3rem;
