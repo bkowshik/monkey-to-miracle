@@ -637,13 +637,13 @@
     const pre = median(jumps.map((j) => j.pre));
     const post = median(jumps.map((j) => j.post));
     if (pre == null || post == null) return "";
-    const weak = (v) => v == null || v < T.reactivity_min;
-    const bar = `${T.reactivity_min}×`.replace(".0×", "×");
-    const fact = `${across}, it was ${times(pre)} stronger with eyes closed than open before the meditation and ${times(post)} after; ${bar} or more is a working sensor.`;
-    if (weak(pre) || weak(post)) return `${fact} That is too weak to trust the rhythms below yet.`;
+    const weakPre = (v) => v == null || v < T.reactivity_min;
+    const weakPost = (v) => v == null || v < T.reactivity_post_min;
+    const fact = `${across}, it was ${times(pre)} stronger with eyes closed than open before the meditation and ${times(post)} after; a working sensor shows at least ${T.reactivity_min}× before and ${T.reactivity_post_min}× after.`;
+    if (weakPre(pre) || weakPost(post)) return `${fact} That is too weak to trust the rhythms below yet.`;
     const count = (n) => `${n} ${n === 1 ? "day" : "days"}`;
-    const once = jumps.filter((j) => weak(j.pre) !== weak(j.post)).length; // short before or after, not both
-    const both = jumps.filter((j) => weak(j.pre) && weak(j.post)).length;
+    const once = jumps.filter((j) => weakPre(j.pre) !== weakPost(j.post)).length; // short before or after, not both
+    const both = jumps.filter((j) => weakPre(j.pre) && weakPost(j.post)).length;
     const hears = "the sensor is hearing the brain, and the rhythms below are worth reading";
     if (both) return `${fact} It fell short both times on ${count(both)}. On the other ${days.length - both}, ${hears}.`;
     if (once) return `${fact} On ${count(once)} one of the two fell short, but every day reached it at least once. So ${hears}.`;
