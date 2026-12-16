@@ -2,7 +2,9 @@
 
     python scripts/journey.py
 
-Each session is one recording, a CSV in data/raw/ named by its date. The raw
+Each session is one recording, a CSV in data/raw/ named by its date and its kind:
+2026-12-16-meditation.csv, or 2026-12-17-silent.csv for a sitting without the
+meditation. The page shows the meditation days; silent days are left out. The raw
 data stays out of git; this script reads it and writes a small summary,
 _data/journey.json, which Jekyll inlines into the Journey page. Run it after
 adding a recording and commit _data/journey.json.
@@ -48,6 +50,7 @@ eye edge is plainly wrong, MANUAL_EDGES sets it by hand for that day.
 import argparse
 import hashlib
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -91,6 +94,8 @@ THRESHOLDS = {
     "blink_ratio_min": 3.0,  # eyes-open blink rate at least this many times eyes-closed
 }
 
+KINDS = ("meditation", "silent")  # every recording's name ends in its kind: 2026-12-16-meditation.csv
+
 MAX_SERIES = 80  # no published list of numbers may be longer than this
 
 BLOCK_ORDER = ["open/pre", "closed/pre", "instructions", "meditation", "closed/post", "open/post"]
@@ -100,6 +105,20 @@ BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
 STATE_BANDS = ("theta", "alpha", "beta")
 STATE_RANGE = (4, 30)
 MEDITATION_PARTS = 7  # the meditation is cut into this many equal parts, about a minute each
+
+
+def recordings(raw: Path, kind: str) -> list[Path]:
+    """The recordings of one kind, by date. Stops if any file's name does not say what it is."""
+    paths = sorted(raw.glob("*.csv"))
+    unclear = [p.name for p in paths if not re.fullmatch(rf"\d{{4}}-\d{{2}}-\d{{2}}-({'|'.join(KINDS)})", p.stem)]
+    if unclear:
+        raise SystemExit(f"{raw}: name these DATE-{' or DATE-'.join(KINDS)}.csv first: {', '.join(unclear)}")
+    return [p for p in paths if p.stem.endswith(f"-{kind}")]
+
+
+def session_date(path: Path) -> str:
+    """2026-12-16 from 2026-12-16-meditation.csv."""
+    return path.stem[:10]
 
 
 def first_run(t, cond, start, stop, min_len):
@@ -159,7 +178,7 @@ def summarise(path: Path) -> dict:
 
     # Eye edges, from alpha, unless set by hand.
     hi = alpha_smooth > ALPHA_EYES_CLOSED
-    manual = MANUAL_EDGES.get(path.stem, {})
+    manual = MANUAL_EDGES.get(session_date(path), {})
     e = {"close": manual.get("close", first_run(t, hi, CLOSE_CUE_S, 150, 10))}
     e["play_open"] = manual.get("play_open", first_run(t, ~hi, e["close"] + 60, 300, 5) if e["close"] is not None else None)
     e["reclose"] = manual.get("reclose", first_run(t, hi, e["play_open"], 330, 10) if e["play_open"] is not None else None)
@@ -246,7 +265,7 @@ def summarise(path: Path) -> dict:
     # One median per CURVE_BIN_S seconds, to the nearest percent.
     curve = [r(np.median(alpha[(t >= a) & (t < a + CURVE_BIN_S)]), 2) for a in np.arange(0, t[-1], CURVE_BIN_S)]
     return {
-        "date": path.stem,
+        "date": session_date(path),
         "duration_s": r(duration, 0),
         "samples_lost": samples_lost,
         "edges": {k: r(v, 0) for k, v in e.items()},
@@ -349,19 +368,22 @@ def main() -> None:
     parser.add_argument("--rebuild", action="store_true", help="summarise every recording again")
     args = parser.parse_args()
 
-    paths = sorted(args.raw.glob("*.csv"))
+    paths = recordings(args.raw, "meditation")
+    silent = recordings(args.raw, "silent")
+    if silent:
+        print(f"left out {len(silent)} silent day(s): {', '.join(session_date(p) for p in silent)}")
     version = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]
     args.cache.mkdir(parents=True, exist_ok=True)
     sessions, fresh = [], []
     for p in paths:
         st = p.stat()
         key = f"{version}-{st.st_size}-{int(st.st_mtime)}"
-        cached = args.cache / f"{p.stem}.json"
+        cached = args.cache / f"{session_date(p)}.json"
         entry = json.loads(cached.read_text()) if cached.exists() and not args.rebuild else {}
         if entry.get("key") != key:
             entry = {"key": key, "summary": summarise(p)}
             cached.write_text(json.dumps(entry))
-            fresh.append(p.stem)
+            fresh.append(session_date(p))
         sessions.append(entry["summary"])
     print(f"summarised {len(fresh)} new or changed recording(s){': ' + ', '.join(fresh) if fresh else ''}; {len(paths) - len(fresh)} from cache")
     grade(sessions)
