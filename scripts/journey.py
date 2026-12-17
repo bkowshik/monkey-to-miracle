@@ -11,7 +11,7 @@ adding a recording and commit _data/journey.json.
 
 Each recording is summarised once and cached in data/processed/journey-cache/
 (local, like the raw data), so a daily run only reads the new recording. The
-cache is redone when the recording or this script changes; --rebuild redoes all.
+cache is redone when the recording or either script changes; --rebuild redoes all.
 About 0.6 KB of summary per session: 100 sessions add about 60 KB to the page.
 
 The summary is public, so it holds only coarse, relative numbers: shares of
@@ -43,6 +43,9 @@ Per session it keeps:
      eyes-closed rest before the meditation;
   3. the blocks match the timer: time from eyes closing to the final eyes
      opening against the timer's 706 s, and blinks per minute in each block.
+
+Over all sessions it keeps the verdicts of scripts/effect.py: whether the EEG differs
+between meditation days and silent days, by rules that stay the same as days are added.
 
 The edge and block rules follow notebooks/02_compare_sessions.ipynb, except that
 eyes closing and the final eyes opening are searched for from their cues on: the
@@ -364,6 +367,10 @@ PUBLIC_KEYS = {
     # checks
     "reactivity", "pre", "post", "ok", "baseline", "alpha_centre_hz", "median_centre_hz",
     "timing", "drift_s", "blink_ratio",
+    # the effect checks: verdicts over all sessions
+    "effect", "bar", "measures", "more_sittings", "more_silent", "verdict", "p", "lowest",
+    "single", "measure", "phase", "together", "planted", "caught", "missed", "sharp",
+    "end", "rank", "rank_silent", "drift", "first", "last",
 }
 
 
@@ -389,20 +396,24 @@ def main() -> None:
     parser.add_argument("--rebuild", action="store_true", help="summarise every recording again")
     args = parser.parse_args()
 
+    import effect  # here, not at the top: effect.py imports this file
+
     paths = recordings(args.raw)
-    version = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]
+    version = hashlib.sha1(Path(__file__).read_bytes() + Path(effect.__file__).read_bytes()).hexdigest()[:12]
     args.cache.mkdir(parents=True, exist_ok=True)
-    sessions, fresh = [], []
+    sessions, digests, fresh = [], [], []
     for p in paths:
         st = p.stat()
         key = f"{version}-{st.st_size}-{int(st.st_mtime)}"
         cached = args.cache / f"{session_date(p)}.json"
         entry = json.loads(cached.read_text()) if cached.exists() and not args.rebuild else {}
         if entry.get("key") != key:
-            entry = {"key": key, "summary": summarise(p)}
+            summary = summarise(p)
+            entry = {"key": key, "summary": summary, "digest": effect.digest_file(p, summary)}
             cached.write_text(json.dumps(entry))
             fresh.append(session_date(p))
         sessions.append(entry["summary"])
+        digests.append(entry["digest"])
     print(f"summarised {len(fresh)} new or changed recording(s){': ' + ', '.join(fresh) if fresh else ''}; {len(paths) - len(fresh)} from cache")
     grade(sessions)
 
@@ -413,6 +424,7 @@ def main() -> None:
         "instructions_s": INSTRUCTIONS_S,
         "thresholds": THRESHOLDS,
         "days": [public(s) for s in sessions],
+        "effect": effect.checks(digests),
     }
     check_public(data)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -428,6 +440,8 @@ def main() -> None:
             f" · timing {c['timing']['drift_s']} s, blinks {c['timing']['blink_ratio']}x {mark(c['timing']['ok'])}"
             + (f" · own power after: " + ", ".join(f"{b} {s['change'][b][1]:+.0%}" for b in STATE_BANDS) if s["change"] else "")
         )
+    if data["effect"]:
+        print("  effect checks: " + ", ".join(f"{k} {v['verdict']}" for k, v in data["effect"].items() if isinstance(v, dict)))
 
 
 if __name__ == "__main__":
