@@ -3,9 +3,9 @@
     python scripts/journey.py
 
 Each session is one recording, a CSV in data/raw/ named by its date and its kind:
-2026-12-16-meditation.csv, or 2026-12-17-silent.csv for a sitting without the
-meditation. The page shows the meditation days; silent days are left out. The raw
-data stays out of git; this script reads it and writes a small summary,
+2026-12-16-meditation.csv, or 2026-12-17-silent.csv for a silent day, the same
+sitting without the meditation. The page compares the two kinds. The raw data
+stays out of git; this script reads it and writes a small summary,
 _data/journey.json, which Jekyll inlines into the Journey page. Run it after
 adding a recording and commit _data/journey.json.
 
@@ -30,6 +30,9 @@ Per session it keeps:
 - the state of mind: theta, alpha and beta as shares of 4-30 Hz power, in the
   eyes-closed rest before the meditation, in each seventh of the meditation
   (about a minute), and in the eyes-closed rest after it;
+- the change in each rhythm's own power, during the meditation and in the rest
+  after it, as a fraction of the rest before. Shares push each other around: one
+  can fall only because another grew. These can't, so days are compared on them;
 - alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
   median of each 15 s, to the nearest percent;
 - how far its eyes closing was from the timer's cue, to line the days up;
@@ -107,18 +110,23 @@ STATE_RANGE = (4, 30)
 MEDITATION_PARTS = 7  # the meditation is cut into this many equal parts, about a minute each
 
 
-def recordings(raw: Path, kind: str) -> list[Path]:
-    """The recordings of one kind, by date. Stops if any file's name does not say what it is."""
+def recordings(raw: Path) -> list[Path]:
+    """Every recording, by date. Stops if any file's name does not say what it is."""
     paths = sorted(raw.glob("*.csv"))
     unclear = [p.name for p in paths if not re.fullmatch(rf"\d{{4}}-\d{{2}}-\d{{2}}-({'|'.join(KINDS)})", p.stem)]
     if unclear:
         raise SystemExit(f"{raw}: name these DATE-{' or DATE-'.join(KINDS)}.csv first: {', '.join(unclear)}")
-    return [p for p in paths if p.stem.endswith(f"-{kind}")]
+    return paths
 
 
 def session_date(path: Path) -> str:
     """2026-12-16 from 2026-12-16-meditation.csv."""
     return path.stem[:10]
+
+
+def session_kind(path: Path) -> str:
+    """meditation from 2026-12-16-meditation.csv."""
+    return path.stem[11:]
 
 
 def first_run(t, cond, start, stop, min_len):
@@ -237,13 +245,21 @@ def summarise(path: Path) -> dict:
         total = p[(f >= STATE_RANGE[0]) & (f < STATE_RANGE[1])].sum()
         return {b: r(p[(f >= BANDS[b][0]) & (f < BANDS[b][1])].sum() / total, 3) for b in STATE_BANDS}
 
-    state = None
+    # Each rhythm's own power during the meditation and after it, against the rest before: -0.35 is 35% less.
+    def own_power(a, z):
+        good = (t >= a) & (t + WIN_S <= z) & ~bad
+        p = S[:, good].mean(axis=1) if good.sum() >= 5 else np.full(len(f), np.nan)
+        return {b: p[(f >= BANDS[b][0]) & (f < BANDS[b][1])].sum() for b in STATE_BANDS}
+
+    state = change = None
     if found:
         m0, m1 = blocks["meditation"]
         part = (m1 - m0) / MEDITATION_PARTS
         spans = [blocks["closed/pre"], *((m0 + i * part, m0 + (i + 1) * part) for i in range(MEDITATION_PARTS)), blocks["closed/post"]]
         points = [state_at(a, z) for a, z in spans]
         state = {b: [pt[b] for pt in points] for b in STATE_BANDS}
+        before, during, after = (own_power(*blocks[k]) for k in ("closed/pre", "meditation", "closed/post"))
+        change = {b: [r(during[b] / before[b] - 1, 2), r(after[b] / before[b] - 1, 2)] for b in STATE_BANDS}
 
     # Check 1: alpha reacts to the eyes.
     def ratio(closed, opened):
@@ -266,6 +282,7 @@ def summarise(path: Path) -> dict:
     curve = [r(np.median(alpha[(t >= a) & (t < a + CURVE_BIN_S)]), 2) for a in np.arange(0, t[-1], CURVE_BIN_S)]
     return {
         "date": session_date(path),
+        "kind": session_kind(path),
         "duration_s": r(duration, 0),
         "samples_lost": samples_lost,
         "edges": {k: r(v, 0) for k, v in e.items()},
@@ -276,6 +293,8 @@ def summarise(path: Path) -> dict:
         "alpha": {"step_s": CURVE_BIN_S, "share": curve},
         # Per band: [before, part 1 ... part 7 of the meditation, after], shares of STATE_RANGE power.
         "state": state,
+        # Per band: [during the meditation, after it], own power against the rest before.
+        "change": change,
         "checks": {"reactivity": reactivity, "timing": timing},
     }
 
@@ -322,9 +341,11 @@ def public(s: dict) -> dict:
     c = s["checks"]
     return {
         "date": s["date"],
+        "kind": s["kind"],
         "offset_s": s["offset_s"],
         "alpha": s["alpha"],
         "state": s["state"],
+        "change": s["change"],
         "checks": {
             "reactivity": {k: c["reactivity"][k] for k in ("pre", "post", "ok")},
             "baseline": {k: c["baseline"][k] for k in ("alpha_centre_hz", "median_centre_hz", "ok")},
@@ -339,7 +360,7 @@ PUBLIC_KEYS = {
     "updated", "sessions", "cues", "t", "label", "instructions_s", "thresholds", "days",
     *THRESHOLDS,
     # per session
-    "date", "offset_s", "alpha", "step_s", "share", "state", *STATE_BANDS, "checks",
+    "date", "kind", "offset_s", "alpha", "step_s", "share", "state", "change", *STATE_BANDS, "checks",
     # checks
     "reactivity", "pre", "post", "ok", "baseline", "alpha_centre_hz", "median_centre_hz",
     "timing", "drift_s", "blink_ratio",
@@ -368,10 +389,7 @@ def main() -> None:
     parser.add_argument("--rebuild", action="store_true", help="summarise every recording again")
     args = parser.parse_args()
 
-    paths = recordings(args.raw, "meditation")
-    silent = recordings(args.raw, "silent")
-    if silent:
-        print(f"left out {len(silent)} silent day(s): {', '.join(session_date(p) for p in silent)}")
+    paths = recordings(args.raw)
     version = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]
     args.cache.mkdir(parents=True, exist_ok=True)
     sessions, fresh = [], []
@@ -405,9 +423,10 @@ def main() -> None:
         c = s["checks"]
         mark = lambda ok: "ok" if ok else "FLAG"  # noqa: E731
         print(
-            f"  {s['date']}  alpha jump {c['reactivity']['pre']}x / {c['reactivity']['post']}x {mark(c['reactivity']['ok'])}"
+            f"  {s['date']} {s['kind']:10s}  alpha jump {c['reactivity']['pre']}x / {c['reactivity']['post']}x {mark(c['reactivity']['ok'])}"
             f" · baseline {c['baseline']['alpha_centre_hz']} Hz {mark(c['baseline']['ok'])}"
             f" · timing {c['timing']['drift_s']} s, blinks {c['timing']['blink_ratio']}x {mark(c['timing']['ok'])}"
+            + (f" · own power after: " + ", ".join(f"{b} {s['change'][b][1]:+.0%}" for b in STATE_BANDS) if s["change"] else "")
         )
 
 
