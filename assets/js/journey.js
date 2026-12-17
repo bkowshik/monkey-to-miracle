@@ -690,11 +690,12 @@
         const med = (KIND.meditation?.days || []).map((d) => d.change?.[b.key][j]).filter((v) => v != null);
         if (med.length > 1) el("line", { class: "span", x1: x(Math.min(...med)), x2: x(Math.max(...med)), y1: cy, y2: cy }, f.svg);
         const dots = [];
+        const marks = el("g", {}, f.svg); // keeps a raised dot under the hit area
         for (const k of KINDS) {
           for (const d of k.days) {
             const v = d.change?.[b.key][j];
             if (v == null) continue;
-            marker(f.svg, k.shape, x(v), cy, 5, k.color, { class: "mark", "data-day": d.date });
+            marker(marks, k.shape, x(v), cy, 5, k.color, { class: "mark", "data-day": d.date, "data-raise": "" });
             dots.push({ d, v });
           }
         }
