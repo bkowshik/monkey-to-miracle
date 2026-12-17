@@ -72,7 +72,7 @@ Filters are saved into the file. Keep them the same every session.
 1. **Files** (archive icon) → **Download**. Before you disconnect.
 2. **Disconnect**. Board off.
 3. Ctrl-C in Terminal. Charger back in.
-4. Move the file to `data/raw/` and name it by its date and kind: `2026-12-16-meditation.csv`, or `2026-12-17-silent.csv` for a silent day, a sitting without the meditation. The Journey page shows only the meditation days.
+4. Move the file to `data/raw/` and name it by its date and kind: `2026-12-16-meditation.csv`, or `2026-12-17-silent.csv` for a silent day, the same sitting with the app muted and no meditation. The Journey page compares the two.
 
 ## The file
 

@@ -234,6 +234,8 @@ a { color: inherit; }
 
 :root {
   --day-pin: #d95a11;       /* the pinned or hovered day. Purple (--accent) is kept for the meditation. */
+  --kind-meditation: var(--accent); /* a meditation day */
+  --kind-silent: #1391a6;   /* a silent day: told apart from the purple and the orange with colour blindness too */
   --status-good: #0aac23;
   --status-warn: #fbb315;
   --status-bad: #d63c3c;
@@ -246,6 +248,7 @@ a { color: inherit; }
 @media (prefers-color-scheme: dark) {
   :root {
     --day-pin: #f58142;
+    --kind-silent: #1f9e98;
     --status-bad: #eb6263;
     --grid: #2e2d2a;
     --axis: #4a4843;
@@ -272,6 +275,11 @@ a { color: inherit; }
 .prose .research table { display: table; margin: 0; }
 .prose .research th:nth-child(1) { width: 34%; }
 .prose .research th:nth-child(2) { width: 48%; }
+
+/* With and without meditation: four narrower columns, the numbers side by side. */
+.prose .compare th:nth-child(1) { width: 24%; }
+.prose .compare th:nth-child(2) { width: 32%; }
+.prose .compare th:nth-child(3) { width: 26%; }
 
 /* Verdicts: a tinted pill with a coloured mark. The word stays in text ink, so colour is never the only cue. */
 .verdict {
@@ -305,6 +313,9 @@ a { color: inherit; }
   .prose .research td:nth-child(2) { color: var(--muted-foreground); }
   .prose .research td:nth-child(3) { padding-top: 0.45rem; }
   .prose .research .verdict-note { display: inline; margin-left: 0.4rem; }
+  .prose .compare td[data-kind] { padding-top: 0.15rem; color: var(--muted-foreground); }
+  .prose .compare td[data-kind]::before { content: attr(data-kind) ": "; color: var(--foreground); }
+  .prose .compare td:nth-child(4) { padding-top: 0.45rem; }
 }
 
 .viz-figure figcaption {
@@ -337,10 +348,12 @@ a { color: inherit; }
 .viz-chart .tl-leader { stroke: var(--muted-foreground); stroke-width: 1; opacity: 0.6; }
 .viz-chart .line { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.15s; }
 .viz-chart .line-thin { stroke-width: 1.25; opacity: 0.55; }
-/* One line per day. Hover marks a day in its own chart; a click pins it in every chart. */
-.viz-chart .line-day { stroke: var(--muted-foreground); stroke-width: 1.25; opacity: var(--faint); transition: opacity 0.12s; }
-.viz-chart .line-median { stroke: var(--foreground); stroke-width: 2; pointer-events: none; }
+/* One line per day, in its kind's colour. Hover marks a day in its own chart; a click pins it in every chart. */
+.viz-chart .line-day { stroke: var(--kind, var(--muted-foreground)); stroke-width: 1.25; opacity: var(--faint); transition: opacity 0.12s; }
+.viz-chart .line-median { stroke-width: 2.25; pointer-events: none; }
+.viz-chart .line-solo { stroke-width: 2.25; opacity: 1; } /* the only day of its kind */
 .has-selection .viz-chart .line-day { opacity: calc(var(--faint) * 0.6); }
+.has-selection .viz-chart .line-solo { opacity: 0.7; }
 .viz-chart .line-day.is-hover { stroke: var(--day-pin); stroke-width: 1.5; opacity: 0.9; }
 .viz-chart .line-day.is-selected { stroke: var(--day-pin); stroke-width: 2.25; opacity: 1; }
 .viz-chart .mark.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
@@ -430,17 +443,22 @@ a { color: inherit; }
 #calendar-key dd { margin: 0; }
 #calendar-key .key-swatch { display: inline-block; margin-right: 0.45rem; }
 /* A line between what the colours mean and the checks; padding, not a column gap, keeps it unbroken. */
-#calendar-key > :nth-child(3), #calendar-key > :nth-child(4) { padding-bottom: 0.6rem; margin-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
+#calendar-key > .key-last { padding-bottom: 0.6rem; margin-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
 .viz-chart .cal-cell { stroke: var(--background); stroke-width: 1; }
 .viz-chart .cal-none { fill: var(--muted); }
 .viz-chart .cal-ahead { fill: none; stroke: var(--border); stroke-width: 1; }
-.viz-chart .cal-ok { fill: var(--status-good); cursor: pointer; }
-.viz-chart .cal-flag { fill: var(--status-warn); cursor: pointer; }
+.viz-chart .cal-meditation { fill: var(--kind-meditation); cursor: pointer; }
+.viz-chart .cal-silent { fill: var(--kind-silent); cursor: pointer; }
+/* A day that misses a check. The ring keeps the dot clear of either colour under it. */
+.viz-chart .cal-flag { fill: var(--status-warn); stroke: var(--background); stroke-width: 1.5; pointer-events: none; }
 .viz-chart .cal-cell.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
 .viz-chart .cal-cell.is-selected { stroke: var(--foreground); stroke-width: 2; }
 .key-swatch { width: 0.7rem; height: 0.7rem; border-radius: 2px; }
-.key-swatch.cal-ok { background: var(--status-good); }
-.key-swatch.cal-flag { background: var(--status-warn); }
+.key-swatch.cal-meditation { background: var(--kind-meditation); }
+.key-swatch.cal-silent { background: var(--kind-silent); }
+.key-swatch.cal-flag { background: var(--status-warn); border-radius: 50%; }
+/* With and without meditation: one dot per day, over the span of the meditation days. */
+.viz-chart .span { stroke: var(--kind-meditation); stroke-width: 8; stroke-linecap: round; opacity: 0.16; }
 .viz-legend .key-strong { color: var(--foreground); font-weight: 600; }
 .viz-legend svg { flex: none; }
 

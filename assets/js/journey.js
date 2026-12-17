@@ -1,8 +1,9 @@
 // Journey charts: reads the summary Jekyll inlines from _data/journey.json
 // (written by scripts/journey.py) and draws every chart as plain SVG.
 //
-// Every chart shows every day. Hovering shows a day's numbers in a tooltip;
-// clicking a day pins it in every chart, and the pin is kept between visits.
+// Every chart shows every day, coloured by its kind: a meditation day, or a silent
+// day, the same sitting without the meditation. Hovering shows a day's numbers in a
+// tooltip; clicking a day pins it in every chart, and the pin is kept between visits.
 (() => {
   "use strict";
 
@@ -62,6 +63,17 @@
   }
   const byDate = new Map(days.map((d) => [d.date, d]));
   const last = days[days.length - 1];
+
+  // The two kinds of day. Each keeps its colour in every chart; only kinds with a day are drawn.
+  const KINDS = [
+    { key: "meditation", label: "meditation day", color: "var(--kind-meditation)", shape: "circle" },
+    { key: "silent", label: "silent day", color: "var(--kind-silent)", shape: "diamond" },
+  ]
+    .map((k) => ({ ...k, days: days.filter((d) => d.kind === k.key) }))
+    .filter((k) => k.days.length);
+  const KIND = Object.fromEntries(KINDS.map((k) => [k.key, k]));
+  const count = (k, n = k.days.length) => `${n} ${k.label}${n === 1 ? "" : "s"}`;
+  for (const d of days) d.title = `${d.long} · ${KIND[d.kind].label}`;
 
   // ---------- helpers ----------
 
@@ -284,12 +296,13 @@
         const d = byDate.get(iso);
         const x = f.x0 + w * (cell + gap);
         const y = f.y1 + r * (cell + gap);
-        const sq = el("rect", { x, y, width: cell, height: cell, rx: 2, class: `cal-cell ${d ? (d.ok ? "cal-ok" : "cal-flag") : dayMs > today + DAY_MS / 2 ? "cal-ahead" : "cal-none"}` }, f.svg);
+        const sq = el("rect", { x, y, width: cell, height: cell, rx: 2, class: `cal-cell ${d ? `cal-${d.kind}` : dayMs > today + DAY_MS / 2 ? "cal-ahead" : "cal-none"}` }, f.svg);
         if (!d) continue;
         sq.dataset.day = d.date;
+        if (!d.ok) el("circle", { class: "cal-flag", cx: x + cell / 2, cy: y + cell / 2, r: cell * 0.22 }, f.svg);
         const show = () => {
           hoverIn(f.svg, d.date);
-          tip.show(x + cell, y + cell / 2, d.long, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })));
+          tip.show(x + cell, y + cell / 2, d.title, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })));
         };
         sq.addEventListener("pointerenter", show);
         sq.addEventListener("pointerleave", () => {
@@ -310,8 +323,10 @@
       dt.append(name);
       html("dd", null, text, key);
     };
-    row("Green", `good: passes all ${CHECKS.length} checks`, "cal-ok");
-    row("Amber", "look again: misses one or more", "cal-flag");
+    if (KIND.meditation) row("Meditation", "seven minutes with the app", "cal-meditation");
+    if (KIND.silent) row("Silent", "the same sitting without it", "cal-silent");
+    row("Amber dot", `misses one of the ${CHECKS.length} checks below`, "cal-flag");
+    for (const n of [...key.children].slice(-2)) n.classList.add("key-last"); // the line between the colours and the checks
     for (const c of CHECKS) row(c.label, c.rule());
   }
 
@@ -398,9 +413,28 @@
   // Lines get fainter as days add up, so 100 of them read as a cloud, not a tangle.
   const faint = (n) => (n > 60 ? 0.1 : n > 20 ? 0.18 : n > 5 ? 0.35 : 0.7);
 
-  // The median of all days is drawn once there are two or more, and named above the chart.
-  const MEDIAN = "var(--foreground)";
-  const medianKey = (n) => (n > 1 ? [{ color: MEDIAN, label: `median of ${n} days` }] : []);
+  // Each kind has a strong line: the median of its days, or the day itself while there is only one.
+  const strongLabel = (k) => (k.days.length > 1 ? `median of ${count(k)}` : `${count(k)}, ${k.days[0].label}`);
+  const kindKey = () => KINDS.map((k) => ({ color: k.color, label: strongLabel(k) }));
+
+  // Draws each kind's days and its strong line, and returns the strong values, one list per kind.
+  // values(d) gives a day's numbers along the chart; path turns a list of numbers into a line.
+  function kindLines(f, values, path) {
+    const lines = el("g", {}, f.svg);
+    lines.style.setProperty("--faint", faint(days.length));
+    const strong = KINDS.map((k) => {
+      for (const d of k.days) {
+        const solo = k.days.length === 1 ? " line-solo" : "";
+        el("path", { class: `line line-day${solo}`, d: path(values(d)), "data-day": d.date, "data-raise": "" }, lines).style.setProperty("--kind", k.color);
+      }
+      const lists = k.days.map(values);
+      return { kind: k, med: lists[0].map((_, i) => median(lists.map((v) => v[i]))) };
+    });
+    for (const { kind, med } of strong) {
+      if (kind.days.length > 1) el("path", { class: "line line-median", d: path(med) }, f.svg).style.stroke = kind.color;
+    }
+    return strong;
+  }
 
   // Hover and click for the many-line charts: the line nearest the pointer.
   function lineHover(f, box, opts) {
@@ -428,9 +462,10 @@
       hoverIn(f.svg, near && near.date);
       if (!near) return tip.hide();
       const rows = [{ color: "var(--day-pin)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
-      const med = opts.median(k);
-      if (days.length > 1 && med != null) rows.push({ color: MEDIAN, value: opts.fmt(med), label: "median" });
-      tip.show(px, py, near.long, rows);
+      for (const { kind, med } of opts.strong) {
+        if (med[k] != null && near !== (kind.days.length === 1 && kind.days[0])) rows.push({ color: kind.color, value: opts.fmt(med[k]), label: strongLabel(kind) });
+      }
+      tip.show(px, py, near.title, rows);
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
@@ -473,13 +508,9 @@
       });
       return p;
     };
-    const lines = el("g", {}, f.svg);
-    lines.style.setProperty("--faint", faint(days.length));
-    for (const d of days) el("path", { class: "line line-day", d: path(grid.map((t) => shareAt(d, t))), "data-day": d.date, "data-raise": "" }, lines);
-    const med = grid.map((t) => median(days.map((d) => shareAt(d, t))));
-    if (days.length > 1) el("path", { class: "line line-median", d: path(med) }, f.svg);
+    const strong = kindLines(f, (d) => grid.map((t) => shareAt(d, t)), path);
 
-    legend(document.getElementById("alpha-legend"), medianKey(days.length));
+    legend(document.getElementById("alpha-legend"), kindKey());
     lineHover(f, box, {
       index: (px) => Math.max(0, Math.min(grid.length - 1, Math.floor(x.invert(px) / STEP))),
       x: (k) => x(grid[k]),
@@ -487,7 +518,7 @@
       value: (d, k) => shareAt(d, grid[k]),
       fmt: pct,
       where: (k) => `${mmss(grid[k])} · ${blockAt(grid[k])}`,
-      median: (k) => med[k],
+      strong,
     });
   }
 
@@ -499,9 +530,9 @@
     { key: "beta", title: "Beta · alert, busy thinking" },
   ];
 
-  // A rhythm's median share before, during (each day's mean over its minutes) and after.
-  function phases(key) {
-    const list = days.filter((d) => d.state);
+  // One kind's median share of a rhythm before, during (each day's mean over its minutes) and after.
+  function phases(key, kind) {
+    const list = kind.days.filter((d) => d.state);
     const mean = (v) => (v.length ? v.reduce((a, q) => a + q, 0) / v.length : null);
     return [
       median(list.map((d) => d.state[key][0])),
@@ -514,6 +545,7 @@
     const box = document.getElementById("chart-state");
     const list = days.filter((d) => d.state);
     if (!list.length) return;
+    const blank = list[0].state.alpha.map(() => null); // a day whose eye edges were not found
     const n = list[0].state.alpha.length; // before, the minutes, after
     const minutes = n - 2;
     // Along the x axis: the rest before, a gap for the instructions, the minutes, the rest after.
@@ -564,27 +596,27 @@
         });
         return p;
       };
-      const lines = el("g", {}, f.svg);
-      lines.style.setProperty("--faint", faint(list.length));
-      for (const d of list) el("path", { class: "line line-day", d: path(d.state[b.key]), "data-day": d.date, "data-raise": "" }, lines);
-      const med = Array.from({ length: n }, (_, k) => median(list.map((d) => d.state[b.key][k])));
-      if (list.length > 1) el("path", { class: "line line-median", d: path(med) }, f.svg);
+      const strong = kindLines(f, (d) => (d.state ? d.state[b.key] : blank), path);
 
-      // The summary: the median day before, during (the mean of its minutes) and after.
-      const [, during] = phases(b.key);
+      // The summary: each kind's median day before, during (the mean of its minutes) and after.
       const stat = el("text", { class: "panel-stat", x: narrow ? f.x0 : f.x1, y: top - 9, "text-anchor": narrow ? "start" : "end" }, f.svg);
-      [["before", med[0]], ["during", during], ["after", med[n - 1]]].forEach(([name, v], i) => {
-        el("tspan", {}, stat).textContent = `${i ? "  →  " : ""}${name} `;
-        el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
+      KINDS.forEach((kind, i) => {
+        el("tspan", {}, stat).textContent = i ? "     " : "";
+        el("tspan", {}, stat).textContent = kind.shape === "circle" ? "● " : "◆ ";
+        stat.lastChild.style.fill = kind.color;
+        phases(b.key, kind).forEach((v, j) => {
+          if (j) el("tspan", {}, stat).textContent = " → ";
+          el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
+        });
       });
-      return { ...b, top, bottom, y, med };
+      return { ...b, top, bottom, y, strong };
     });
 
     for (let k = 0; k < n; k++) {
       const label = k === 0 ? "before" : k === n - 1 ? "after" : `${k}`;
       el("text", { x: x(slot(k)), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
     }
-    legend(document.getElementById("state-legend"), medianKey(list.length));
+    legend(document.getElementById("state-legend"), [...kindKey(), { plain: true, label: "Numbers: before → during → after" }]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
@@ -611,10 +643,9 @@
         }
       }
       hoverIn(f.svg, near && near.date);
-      // Near a day's line: that day, with the median beside it. Otherwise the median alone.
-      if (near) tip.show(px, py, `${near.long} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-pin)", value: pct(near.state[p.key][k]), label: list.length > 1 ? `${p.key} · median ${pct(p.med[k])}` : p.key })));
-      else if (list.length > 1) tip.show(px, py, `Median of ${list.length} days · ${where(k)}`, panels.map((p) => ({ color: MEDIAN, value: pct(p.med[k]), label: p.key })));
-      else tip.hide();
+      // Near a day's line: that day's three rhythms. Otherwise each kind's strong line, in the panel under the pointer.
+      if (near) tip.show(px, py, `${near.title} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-pin)", value: pct(near.state[p.key][k]), label: p.key })));
+      else tip.show(px, py, `${panel.key[0].toUpperCase()}${panel.key.slice(1)} · ${where(k)}`, panel.strong.map(({ kind, med }) => ({ color: kind.color, value: pct(med[k]), label: strongLabel(kind) })));
     };
     hit.addEventListener("pointermove", move);
     hit.addEventListener("pointerleave", () => {
@@ -628,9 +659,74 @@
     });
   }
 
+  // ---------- with and without meditation: the change in each rhythm's own power ----------
+
+  const change = (v) => (v == null ? "–" : `${signed(Math.round(v * 100))}%`);
+  const PHASES = ["during", "after"];
+
+  function compareChart() {
+    const box = document.getElementById("chart-compare");
+    const list = days.filter((d) => d.change);
+    if (!list.length) return;
+    const narrow = box.clientWidth < 520;
+    const rowH = 26;
+    const gapY = 14;
+    const m = { t: 22, r: 14, b: 26, l: narrow ? 92 : 124 };
+    const f = frame(box, m.t + STATE.length * 2 * rowH + (STATE.length - 1) * gapY + m.b, m);
+    const all = list.flatMap((d) => STATE.flatMap((b) => d.change[b.key])).filter((v) => v != null);
+    const x = scale(Math.min(-0.1, Math.floor(Math.min(...all) * 10 - 0.4) / 10), Math.max(0.1, Math.ceil(Math.max(...all) * 10 + 0.4) / 10), f.x0, f.x1);
+    for (const v of ticks(x.invert(f.x0), x.invert(f.x1), narrow ? 4 : 8)) {
+      el("line", { class: Math.abs(v) < 1e-9 ? "axis" : "grid", x1: x(v), x2: x(v), y1: f.y1, y2: f.y0 }, f.svg);
+      el("text", { x: x(v), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = change(v).replace("±", "");
+    }
+    el("text", { x: x(0), y: 12, "text-anchor": "middle" }, f.svg).textContent = "same as the rest before";
+    const tip = tooltip(box);
+    STATE.forEach((b, i) => {
+      PHASES.forEach((phase, j) => {
+        const cy = f.y1 + i * (2 * rowH + gapY) + (j + 0.5) * rowH;
+        if (!j) el("text", { class: "panel-title", x: 0, y: cy + 4 }, f.svg).textContent = `${b.key[0].toUpperCase()}${b.key.slice(1)}`;
+        el("text", { class: "row-label", x: f.x0 - 12, y: cy + 4, "text-anchor": "end" }, f.svg).textContent = phase;
+        // Behind the dots, the span the meditation days cover.
+        const med = (KIND.meditation?.days || []).map((d) => d.change?.[b.key][j]).filter((v) => v != null);
+        if (med.length > 1) el("line", { class: "span", x1: x(Math.min(...med)), x2: x(Math.max(...med)), y1: cy, y2: cy }, f.svg);
+        const dots = [];
+        for (const k of KINDS) {
+          for (const d of k.days) {
+            const v = d.change?.[b.key][j];
+            if (v == null) continue;
+            marker(f.svg, k.shape, x(v), cy, 5, k.color, { class: "mark", "data-day": d.date });
+            dots.push({ d, v });
+          }
+        }
+        const hit = el("rect", { class: "hit", x: f.x0, y: cy - rowH / 2, width: f.x1 - f.x0, height: rowH }, f.svg);
+        let near = null;
+        const move = (e) => {
+          const [px, py] = pointer(f, e);
+          near = dots.reduce((a, q) => (Math.abs(x(q.v) - px) < Math.abs(x(a.v) - px) ? q : a), dots[0]);
+          if (near && Math.abs(x(near.v) - px) > 28) near = null;
+          hoverIn(f.svg, near && near.d.date);
+          if (near) tip.show(px, py, near.d.title, STATE.map((q) => ({ value: change(near.d.change[q.key][j]), label: `${q.key} ${phase}` })));
+          else tip.hide();
+        };
+        hit.addEventListener("pointermove", move);
+        hit.addEventListener("pointerleave", () => {
+          hoverIn(f.svg, null);
+          tip.hide();
+        });
+        hit.addEventListener("click", (e) => {
+          move(e);
+          if (near) pin(near.d.date);
+        });
+      });
+    });
+    legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: count(k) })));
+  }
+
   // ---------- what each chart shows so far, in a sentence ----------
 
   const across = days.length > 1 ? `Across ${days.length} days` : `On ${last.label}`;
+  const onDays = (k) => (k.days.length > 1 ? `on ${count(k)}` : `on the ${k.label}`);
+  const sentence = (t) => t[0].toUpperCase() + t.slice(1);
 
   function habitInsight() {
     const n = days.length;
@@ -643,10 +739,12 @@
       longest = Math.max(longest, run);
     }
     const ok = days.filter((d) => d.ok).length;
+    const kinds = KIND.silent ? `: ${KINDS.map((k) => `${k.days.length} ${k.key}`).join(" and ")}` : "";
     if (n === 1) return `1 sitting so far, on ${last.label}. ${ok ? "The recording is good" : "The recording needs a second look"}.`;
     const sat = missed ? `${n} sittings in ${span} days${longest > 1 ? `, ${longest} in a row at best` : ""}` : `${n} days in a row`;
+    const withKinds = `${sat}${kinds}`;
     const good = ok === n ? "Every recording is good" : `${ok} of ${n} recordings ${ok === 1 ? "is" : "are"} good`;
-    return `${sat}. ${good}.`;
+    return `${withKinds}. ${good}.`;
   }
 
   function sensorInsight() {
@@ -654,7 +752,7 @@
     const pre = median(jumps.map((j) => j.pre));
     const post = median(jumps.map((j) => j.post));
     if (pre == null || post == null) return "";
-    const fact = `${across}, closing them made it ${times(pre)} stronger before the meditation and ${times(post)} after`;
+    const fact = `${across}, closing them made it ${times(pre)} stronger at the start of the sitting and ${times(post)} at the end`;
     const weakPre = (v) => v == null || v < T.reactivity_min;
     const weakPost = (v) => v == null || v < T.reactivity_post_min;
     if (weakPre(pre) || weakPost(post)) return `${fact}. That is too weak to trust the rhythms below yet.`;
@@ -676,10 +774,10 @@
   // How alpha's move compares with published studies, and whether there are enough days to trust it.
   // Against rest, studies find alpha up, down and unchanged (Lieberman et al., 2025).
   const EARLY = 14; // days before a pattern is worth trusting
-  function stateContext() {
-    const [before, , after] = phases("alpha").map((v) => Math.round(v * 100));
+  function stateContext(kind) {
+    const [before, , after] = phases("alpha", kind).map((v) => Math.round(v * 100));
     const net = Math.abs(after - before) < 2 ? 0 : after - before;
-    const n = days.length;
+    const n = kind.days.length;
     const parts = [];
     if (net) parts.push("Studies are split on which way alpha goes");
     if (n < EARLY) parts.push(`${n} ${n === 1 ? "day is" : "days are"} too few to be sure`);
@@ -688,18 +786,51 @@
 
   // The two rhythms that moved most. Shares, not amounts: one can rise only because another falls.
   function stateInsight() {
-    if (!days.some((d) => d.state)) return "";
+    const kind = KIND.meditation;
+    if (!kind || !kind.days.some((d) => d.state)) return "";
+    const where = sentence(onDays(kind));
     const bands = STATE.map((b) => {
-      const v = phases(b.key);
+      const v = phases(b.key, kind);
       return { name: b.key, v, range: Math.max(...v) - Math.min(...v) };
     }).filter((b) => b.v.every((q) => q != null)).sort((p, q) => q.range - p.range);
     if (bands.length < 2) return "";
-    if (Math.round(bands[0].range * 100) < 2) return `${across}, the three rhythms hold steady from rest, through meditation, to rest after.`;
+    if (Math.round(bands[0].range * 100) < 2) return `${where}, the three rhythms hold steady from rest, through meditation, to rest after.`;
     const [first, second] = bands;
-    return `${across}, ${first.name}'s share ${movement(first.v)} and ${second.name}'s ${movement(second.v)}.${stateContext()}`;
+    const silent = KIND.silent && KIND.silent.days.some((d) => d.state)
+      ? ` ${sentence(onDays(KIND.silent))}, ${first.name}'s ${movement(phases(first.name, KIND.silent))} and ${second.name}'s ${movement(phases(second.name, KIND.silent))}.`
+      : "";
+    return `${where}, ${first.name}'s share ${movement(first.v)} and ${second.name}'s ${movement(second.v)}.${silent}${stateContext(kind)}`;
   }
 
-  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight })) {
+  // Does alpha fall without the meditation too? The rule was set before the first silent day:
+  // a fall like the meditation days' points to sitting with the eyes closed, no fall to the
+  // audio or the meditation, and anything between settles nothing.
+  const SILENT_PLANNED = 3;
+  const LEVEL = 0.1; // a change smaller than this is level
+  function compareInsight() {
+    const after = (k) => (k ? k.days.map((d) => d.change?.alpha[1]).filter((v) => v != null) : []);
+    const med = after(KIND.meditation);
+    const silent = after(KIND.silent);
+    if (!med.length || !silent.length) return "";
+    const span = (v) => {
+      const [lo, hi] = [Math.min(...v.map(Math.abs)), Math.max(...v.map(Math.abs))].map((q) => Math.round(q * 100));
+      return lo === hi ? `${lo}%` : `${lo}–${hi}%`;
+    };
+    const s = median(silent);
+    const same = s <= Math.max(...med);
+    const told = [...med, ...silent].every((v) => v < 0)
+      ? `By the end, alpha's own power is ${span(silent)} lower without the meditation and ${span(med)} lower with it`
+      : `By the end, alpha's own power has changed by ${change(s)} without the meditation and ${change(median(med))} with it`;
+    const reading = same
+      ? ", so the fall seems to come from sitting with the eyes closed, not from meditating"
+      : Math.abs(s) < LEVEL
+        ? ", so the audio or the meditation seems to lower it"
+        : ", too far between to say which causes it";
+    const left = SILENT_PLANNED - silent.length;
+    return `${told}${reading}.${left > 0 ? ` That is a first hint from ${silent.length} silent ${silent.length === 1 ? "day" : "days"} of ${SILENT_PLANNED} planned.` : ""}`;
+  }
+
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight, "insight-compare": compareInsight })) {
     const node = document.getElementById(id);
     if (node) node.textContent = say();
   }
@@ -709,6 +840,7 @@
   const charts = {
     "chart-calendar": calendarChart,
     "chart-state": stateChart,
+    "chart-compare": compareChart,
     "chart-alpha": alphaChart,
   };
   // Labels are placed by their measured width, so draw again once the web fonts are in.

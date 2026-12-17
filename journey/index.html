@@ -12,7 +12,7 @@ description: Seven minutes of meditation a day, from monkey mind to miracle mind
 <div class="viz" id="journey" hidden>
 
   <figure class="viz-figure viz-line calendar">
-    <div class="viz-chart" id="chart-calendar" role="img" aria-label="Calendar of meditation days, coloured by whether the recording passed its checks"></div>
+    <div class="viz-chart" id="chart-calendar" role="img" aria-label="Calendar of sittings, coloured by meditation day or silent day, with a dot on recordings that missed a check"></div>
     <figcaption><dl id="calendar-key"></dl></figcaption>
   </figure>
 
@@ -20,19 +20,67 @@ description: Seven minutes of meditation a day, from monkey mind to miracle mind
   <p class="viz-line">Alpha is a brain rhythm that grows when the eyes close. <span id="insight-sensor"></span></p>
   <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="alpha-legend"></div>
-    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share through each sitting, one line per day"></div>
+    <div class="viz-chart" id="chart-alpha" role="img" aria-label="Alpha share through each sitting, one line per day, coloured by meditation day or silent day"></div>
   </figure>
 
   <h2>Before, during, after</h2>
   <p class="viz-line">Three brain rhythms, eyes closed throughout. <span id="insight-state"></span></p>
   <figure class="viz-figure viz-wide">
     <div class="viz-legend" id="state-legend"></div>
-    <div class="viz-chart" id="chart-state" role="img" aria-label="Theta, alpha and beta share before the meditation, in each of its seven minutes, and after, one line per day"></div>
-    <figcaption>Share of 4–30 Hz power at one forehead electrode: theta 4–8 Hz, alpha 8–12 Hz, beta 12–30 Hz. Beta also picks up forehead muscle tension.</figcaption>
+    <div class="viz-chart" id="chart-state" role="img" aria-label="Theta, alpha and beta share before the meditation, in each of its seven minutes, and after, one line per day, coloured by meditation day or silent day"></div>
+    <figcaption>Share of 4–30 Hz power at one forehead electrode: theta 4–8 Hz, alpha 8–12 Hz, beta 12–30 Hz. Beta also picks up forehead muscle tension. Shares push each other around: one can fall only because another grew. The next chart uses each rhythm's own power, which can't.</figcaption>
+  </figure>
+
+  <h2>With and without meditation</h2>
+  <p class="viz-line">On a silent day I sit through the same minutes, eyes closed, with the app muted and no practice. Whatever happens on both kinds of day doesn't need the meditation. <span id="insight-compare"></span></p>
+  <figure class="viz-figure viz-wide">
+    <div class="viz-legend" id="compare-legend"></div>
+    <div class="viz-chart" id="chart-compare" role="img" aria-label="Change in theta, alpha and beta power during the sitting and after it, against the rest before, one dot per day, meditation days against silent days"></div>
+    <figcaption>Each rhythm's own power against the eyes-closed rest before. The purple bar spans the meditation days.</figcaption>
+  </figure>
+  <figure class="viz-figure viz-wide research compare">
+    <table>
+      <thead>
+        <tr><th>What changes</th><th>With meditation, 5 days</th><th>Without, 1 day</th><th>So far</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Alpha weakens</strong></td>
+          <td data-kind="With">13–32% lower during, 32–46% lower after</td>
+          <td data-kind="Without">19% lower during, 35% lower after</td>
+          <td><span class="verdict verdict-none">Happens anyway</span></td>
+        </tr>
+        <tr>
+          <td><strong>Alpha speeds up</strong></td>
+          <td data-kind="With">Centre up 0.1–0.5 Hz, upper peak from 10.25 to 10.5–11 Hz</td>
+          <td data-kind="Without">Centre up 0.3 Hz, upper peak from 10.25 to 10.75 Hz</td>
+          <td><span class="verdict verdict-none">Happens anyway</span></td>
+        </tr>
+        <tr>
+          <td><strong>Alpha dips for a few seconds</strong></td>
+          <td data-kind="With">5–19 times in the seven minutes</td>
+          <td data-kind="Without">6 times</td>
+          <td><span class="verdict verdict-none">Happens anyway</span></td>
+        </tr>
+        <tr>
+          <td><strong>Beta grows after the sitting</strong></td>
+          <td data-kind="With">6–23% higher, on all 5 days</td>
+          <td data-kind="Without">Level, 1% lower</td>
+          <td><span class="verdict verdict-open">Maybe meditation</span></td>
+        </tr>
+        <tr>
+          <td><strong>Theta holds up better after the sitting</strong></td>
+          <td data-kind="With">From 26% lower to 19% higher</td>
+          <td data-kind="Without">36% lower</td>
+          <td><span class="verdict verdict-open">Maybe meditation</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <figcaption>One silent day can't settle any row. Even if meditation changed nothing, a single silent day would land outside the range of five meditation days one time in three. A silent day also drops the guiding voice, so "maybe meditation" could be the voice. Alpha's <em>share</em> ends higher on the silent day, 66% against 57–64%, but not because alpha held up: theta fell further there and beta didn't grow.</figcaption>
   </figure>
 
   <h2>What the research says</h2>
-  <p class="viz-line">My 5 sittings, 9 to 16 December, against published EEG research. Percentages are shares of 4–30 Hz power, from the rest before to the rest after.</p>
+  <p class="viz-line">My 6 sittings, 9 to 17 December, the last one silent, against published EEG research. Percentages are shares of 4–30 Hz power, from the rest before to the rest after.</p>
   <figure class="viz-figure viz-wide research">
     <div class="viz-legend">
       <span class="key-item"><span class="verdict verdict-yes">3 agree</span></span>
@@ -45,48 +93,48 @@ description: Seven minutes of meditation a day, from monkey mind to miracle mind
       </thead>
       <tbody>
         <tr>
-          <td><strong>The sensor picks up brain rhythm.</strong> Alpha jumps when my eyes close, in all 5 sittings. On 11 December a noisy first minute failed the check, but the jump still shows in the chart. It is smaller after the meditation, 1.8–2.3×, as alpha fades.</td>
+          <td><strong>The sensor picks up brain rhythm.</strong> Alpha jumps when my eyes close, in all 6 sittings. On 11 December a noisy first minute failed the check, but the jump still shows in the chart. It is smaller after the meditation, 1.8–2.3×, as alpha fades. The silent day ended at 1.2× and failed the check: alpha stayed unusually strong with the eyes open.</td>
           <td>Closing the eyes raises alpha across the whole scalp, the forehead included (<a href="https://doi.org/10.1016/j.clinph.2007.07.028">Barry et al., 2007</a>).</td>
           <td><span class="verdict verdict-yes">Agrees</span></td>
         </tr>
         <tr>
-          <td><strong>The sittings look alike.</strong> The 5 days' spectra nearly overlap. 11 December's, the noisiest recording, sits a little apart during the meditation.</td>
+          <td><strong>The sittings look alike.</strong> The 6 days' spectra nearly overlap, the silent day's included. 11 December's, the noisiest recording, sits a little apart during the meditation.</td>
           <td>A person's resting spectrum stays alike for weeks to years, enough to tell people apart (<a href="https://doi.org/10.1016/0013-4694(91)90203-g">Salinsky et al., 1991</a>; <a href="https://doi.org/10.1016/j.clinph.2007.07.022">Näpflin et al., 2007</a>).</td>
           <td><span class="verdict verdict-yes">Agrees</span></td>
         </tr>
         <tr>
-          <td><strong>Alpha falls through the sitting.</strong> On all 5 days, from 66–73% before to 57–64% after. Its own power falls too, by 32–46%. Part of the fall comes in the rest before, so it starts before the meditation does.</td>
+          <td><strong>Alpha falls through the sitting, with or without meditation.</strong> On the 5 meditation days its share goes from 66–73% before to 57–64% after, and its own power falls 32–46%. On the silent day its own power falls 35%. Part of the fall comes in the rest before, so it starts before the meditation does.</td>
           <td>Results are mixed. Reviews often report a rise, more so with years of practice (<a href="https://doi.org/10.1016/j.neubiorev.2015.09.018">Lomas et al., 2015</a>; <a href="https://doi.org/10.3389/fnins.2018.00178">Lee et al., 2018</a>; <a href="https://doi.org/10.1037/0033-2909.132.2.180">Cahn &amp; Polich, 2006</a>). Against plain rest, focused-attention meditation raised alpha in 6 comparisons, lowered it in 2 and left it unchanged in 6 (<a href="https://doi.org/10.1162/IMAG.a.14">Lieberman et al., 2025</a>). With the eyes closed throughout, three recent studies found it lower than at rest (<a href="https://doi.org/10.1016/j.ijpsycho.2024.112439">Duda et al., 2024</a>; <a href="https://doi.org/10.1186/s40337-026-01591-0">Zeng et al., 2026</a>; <a href="https://doi.org/10.1177/09727531261417798">Megha et al., 2026</a>) and one found no change (<a href="https://doi.org/10.1111/psyp.70425">Duda et al., 2026</a>). Time alone may do it: in 16 minutes of eyes-closed rest, alpha rose, then fell (<a href="https://doi.org/10.3389/fnins.2021.773790">Li et al., 2021</a>). Drowsiness and mind wandering lower it as well, but usually raise theta (<a href="https://doi.org/10.1016/s0165-0173(98)00056-3">Klimesch, 1999</a>; <a href="https://doi.org/10.1097/00004691-198710000-00002">Santamaria &amp; Chiappa, 1987</a>; <a href="https://doi.org/10.1016/j.neuroimage.2010.10.008">Braboszcz &amp; Delorme, 2011</a>).</td>
-          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">No sitting without meditation to compare with yet.</span></td>
+          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">One silent day points to time, not meditation.</span></td>
         </tr>
         <tr>
-          <td><strong>Beta's share rises, mostly because alpha falls.</strong> On all 5 days, from 12–18% before to 19–25% after. More than half of that is alpha shrinking. Beta's own power shows no steady change during the meditation, 2% up on average, and rises 6–23% only in the rest after.</td>
+          <td><strong>Beta's share rises, mostly because alpha falls.</strong> On the 5 meditation days, from 12–18% before to 19–25% after. More than half of that is alpha shrinking. Beta's own power shows no steady change during the meditation, 2% up on average, and rises 6–23% only in the rest after. On the silent day it doesn't rise at all, and its share, 12% to 18%, grows only because the others shrink.</td>
           <td>Meditation shows no consistent change in beta (<a href="https://doi.org/10.1016/j.neubiorev.2015.09.018">Lomas et al., 2015</a>). A forehead electrode picks up forehead muscle in this range (<a href="https://doi.org/10.1016/s1388-2457(03)00093-2">Goncharova et al., 2003</a>; <a href="https://doi.org/10.1016/j.clinph.2007.04.027">Whitham et al., 2007</a>).</td>
-          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">May be muscle.</span></td>
+          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">May be muscle, or the meditation.</span></td>
         </tr>
         <tr>
-          <td><strong>Theta rises on one day.</strong> Its own power grows 19% on 9 December and falls 11–26% on the other four. Its share also grows on 15 December, 14% to 16%, and 16 December, 15% to 19%, but only because alpha falls more.</td>
+          <td><strong>Theta rises on one day.</strong> Its own power grows 19% on 9 December, falls 11–26% on the other four meditation days, and falls most, 36%, on the silent day. Its share also grows on 15 December, 14% to 16%, and 16 December, 15% to 19%, but only because alpha falls more.</td>
           <td>Theta at the front of the head rises in meditation, most in experienced meditators (<a href="https://doi.org/10.1016/s0304-3940(01)02094-8">Aftanas &amp; Golocheikine, 2001</a>; <a href="https://doi.org/10.1007/s00221-016-4811-5">Brandmeyer &amp; Delorme, 2018</a>). Drowsiness raises theta too (<a href="https://doi.org/10.1016/s0165-0173(98)00056-3">Klimesch, 1999</a>).</td>
-          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">One day of five.</span></td>
+          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">One day of six.</span></td>
         </tr>
         <tr>
-          <td><strong>Alpha has two peaks.</strong> Around 9.25 and 10.75 Hz, during and after the meditation, on 4 of the 5 days. On 15 December the upper one is only a faint shoulder during the meditation, and returns after it. Through each sitting the upper peak moves up, from 10.25 Hz before to 10.5–11 Hz after.</td>
+          <td><strong>Alpha has two peaks.</strong> Around 9.25 and 10.75 Hz, during and after the meditation, on 4 of the 5 meditation days, and at 8.75–9.5 and 10.5–10.75 Hz on the silent day. On 15 December the upper one is only a faint shoulder during the meditation, and returns after it. Through each sitting the upper peak moves up, from 10.25 Hz before to 10.5–11 Hz after.</td>
           <td>About 44% of healthy people have more than one alpha peak (<a href="https://doi.org/10.1016/j.clinph.2011.01.040">Chiang et al., 2011</a>).</td>
           <td><span class="verdict verdict-yes">Agrees</span><span class="verdict-note">It's common.</span></td>
         </tr>
         <tr>
-          <td><strong>Alpha doesn't slow.</strong> Its centre moves up slightly on all 5 days, from 9.4–9.8 Hz before to 9.7–9.9 Hz after.</td>
+          <td><strong>Alpha doesn't slow.</strong> Its centre moves up slightly on all 6 days, from 9.3–9.8 Hz before to 9.5–9.9 Hz after.</td>
           <td>Alpha slowing is reported in long-time practitioners (<a href="https://doi.org/10.1111/j.1440-1819.1966.tb02646.x">Kasamatsu &amp; Hirai, 1966</a>; <a href="https://doi.org/10.1037/0033-2909.132.2.180">Cahn &amp; Polich, 2006</a>).</td>
           <td><span class="verdict verdict-none">Not seen</span></td>
         </tr>
         <tr>
-          <td><strong>Alpha dips at different moments each day,</strong> not in step with the audio.</td>
+          <td><strong>Alpha dips at different moments each day,</strong> not in step with the audio. It dips on the silent day too, 6 times, when I let my mind wander throughout.</td>
           <td>Mind wandering comes unbidden and lowers alpha, and happens more with less practice (<a href="https://doi.org/10.1016/j.neuroimage.2010.10.008">Braboszcz &amp; Delorme, 2011</a>; <a href="https://doi.org/10.1007/s00221-016-4811-5">Brandmeyer &amp; Delorme, 2018</a>).</td>
-          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">Fits mind wandering; untested.</span></td>
+          <td><span class="verdict verdict-open">Open</span><span class="verdict-note">Letting the mind wander did not add dips.</span></td>
         </tr>
       </tbody>
     </table>
-    <figcaption>No study has recorded EEG during this seven-minute meditation. The nearest is EEG of Isha Yoga meditators watching the breath (<a href="https://doi.org/10.1038/s42003-026-10473-9">Saketh et al., 2026</a>), which measures something else. Most studies also use many electrodes, groups of people and years of practice; this is one forehead electrode, one person and five sittings.</figcaption>
+    <figcaption>No study has recorded EEG during this seven-minute meditation. The nearest is EEG of Isha Yoga meditators watching the breath (<a href="https://doi.org/10.1038/s42003-026-10473-9">Saketh et al., 2026</a>), which measures something else. Most studies also use many electrodes, groups of people and years of practice; this is one forehead electrode, one person and six sittings.</figcaption>
   </figure>
 
   <p class="viz-sources">Sources: <a href="https://doi.org/10.1162/IMAG.a.14">Lieberman et al., 2025</a> · <a href="https://doi.org/10.1016/j.clinph.2007.07.028">Barry et al., 2007</a></p>
