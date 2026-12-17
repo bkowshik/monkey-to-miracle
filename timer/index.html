@@ -231,7 +231,7 @@ function clockTime(d) {
 }
 
 const BLOCKS = [
-  { name: 'Rest',       eyes: 'open',   len: 60,         cue: null,                    hint: 'Eyes open, soft gaze.' },
+  { name: 'Rest',       eyes: 'open',   len: 60,         cue: 'Session started. Keep your eyes open.', hint: 'Eyes open, soft gaze.' },
   { name: 'Rest',       eyes: 'closed', len: 120,        cue: 'Close your eyes.',      hint: 'Eyes closed. Just sit.',                     tag: 'close eyes' },
   { name: 'Meditation', eyes: 'closed', len: INSTRUCTIONS + MEDITATION, label: fmt(INSTRUCTIONS) + ' + ' + fmt(MEDITATION), cue: 'Start the meditation.', hint: 'Open your eyes, tap play, close your eyes.', tag: 'start meditation' },
   { name: 'Rest',       eyes: 'closed', len: 120,        cue: 'End of meditation. Keep your eyes closed.', hint: 'Eyes closed. Just sit.', tag: 'end meditation' },
