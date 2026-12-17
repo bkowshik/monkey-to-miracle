@@ -233,22 +233,25 @@ a { color: inherit; }
 /* Journey charts. Chart colours sit beside the palette; dark mode has its own steps. */
 
 :root {
-  --day-pin: #d95a11;       /* the pinned or hovered day. Purple (--accent) is kept for the meditation. */
-  --kind-meditation: var(--accent); /* a meditation day */
-  --kind-silent: #1391a6;   /* a silent day: told apart from the purple and the orange with colour blindness too */
+  --day-pin: #d95a11;       /* the pinned or hovered day */
+  /* The two kinds of day, from the Okabe-Ito palette, made to be told apart with colour blindness. They keep clear of
+     green, amber and red (good, warning, bad), the pin's orange, and grey (eyes open, no sitting). */
+  --kind-meditation: #0072b2; /* blue */
+  --kind-silent: #c873a3;     /* reddish purple, a step darker than the palette's to show on the light page */
   --status-good: #0aac23;
   --status-warn: #fbb315;
   --status-bad: #d63c3c;
   --grid: #e9e6dc;
   --axis: #c9c5b8;
   --band-open: color-mix(in srgb, var(--muted-foreground) 13%, transparent);
-  --band-meditation: color-mix(in srgb, var(--accent) 7%, transparent);
+  --band-meditation: color-mix(in srgb, var(--kind-meditation) 7%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --day-pin: #f58142;
-    --kind-silent: #1f9e98;
+    --kind-meditation: #56b4e9; /* sky blue */
+    --kind-silent: #cc79a7;
     --status-bad: #eb6263;
     --grid: #2e2d2a;
     --axis: #4a4843;
@@ -343,8 +346,8 @@ a { color: inherit; }
 .viz-chart .tl-seg { fill: var(--muted-foreground); }
 .viz-chart .tl-open { opacity: 0.55; }
 .viz-chart .tl-closed { opacity: 0.25; }
-.viz-chart .tl-instructions { fill: var(--accent); opacity: 0.35; }
-.viz-chart .tl-meditation { fill: var(--accent); }
+.viz-chart .tl-instructions { fill: var(--kind-meditation); opacity: 0.35; }
+.viz-chart .tl-meditation { fill: var(--kind-meditation); }
 .viz-chart .tl-leader { stroke: var(--muted-foreground); stroke-width: 1; opacity: 0.6; }
 .viz-chart .line { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.15s; }
 .viz-chart .line-thin { stroke-width: 1.25; opacity: 0.55; }
@@ -357,7 +360,8 @@ a { color: inherit; }
 .viz-chart .line-day.is-hover { stroke: var(--day-pin); stroke-width: 1.5; opacity: 0.9; }
 .viz-chart .line-day.is-selected { stroke: var(--day-pin); stroke-width: 2.25; opacity: 1; }
 .viz-chart .mark.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
-.viz-chart .mark.is-selected { stroke: var(--foreground); stroke-width: 2; }
+/* Orange like the pinned line; the shape still tells the kind of day. !important beats the dot's inline colour. */
+.viz-chart .mark.is-selected { fill: var(--day-pin) !important; stroke: var(--foreground); stroke-width: 2; }
 .viz-chart .panel-title { fill: var(--foreground); font-size: 12px; font-weight: 600; }
 .viz-chart .panel-stat { font-size: 11.5px; white-space: pre; }
 .viz-chart .panel-stat-value { fill: var(--foreground); font-weight: 600; }
