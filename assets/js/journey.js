@@ -806,7 +806,7 @@
   // Does alpha fall without the meditation too? The rule was set before the first silent day:
   // a fall like the meditation days' points to sitting with the eyes closed, no fall to the
   // audio or the meditation, and anything between settles nothing.
-  const SILENT_PLANNED = 3;
+  const SILENT_PLANNED = 4; // raised from 3 after the first: scripts/effect.py can't reach its bar with fewer
   const LEVEL = 0.1; // a change smaller than this is level
   function compareInsight() {
     const after = (k) => (k ? k.days.map((d) => d.change?.alpha[1]).filter((v) => v != null) : []);
@@ -831,7 +831,82 @@
     return `${told}${reading}.${left > 0 ? ` That is a first hint from ${silent.length} silent ${silent.length === 1 ? "day" : "days"} of ${SILENT_PLANNED} planned.` : ""}`;
   }
 
-  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight, "insight-compare": compareInsight })) {
+  // ---------- is there a difference: the checks of scripts/effect.py ----------
+
+  // The rules are in the page; the numbers and verdicts come from the data, so a new recording updates them.
+  // How each measure is named, and how its size is shown.
+  const MEASURE = {
+    theta: { name: "theta power", power: true },
+    alpha: { name: "alpha power", power: true },
+    beta: { name: "beta power", power: true },
+    alpha_peak: { name: "alpha above the background", power: true },
+    theta_peak: { name: "theta above the background", power: true },
+    slope: { name: "the slope of the background" },
+    alpha_centre: { name: "alpha's centre", unit: "Hz" },
+    complexity: { name: "the signal's complexity" },
+    spread: { name: "the spread of the spectrum" },
+    burst_time: { name: "time in alpha bursts" },
+    alpha_swing: { name: "how much alpha waxes and wanes" },
+  };
+  const nameOf = (key) => MEASURE[key]?.name ?? key;
+  const when = (phase) => `${phase} the meditation`;
+  const VERDICTS = {
+    seen: { tone: "yes", text: "Seen" },
+    none: { tone: "none", text: "Not seen" },
+    early: { tone: "open", text: "Too early" },
+  };
+  // A share of shuffles, without rounding a small one to nothing.
+  const shuffles = (p) => (p < 0.01 ? "Under 1%" : `${Math.round(p * 100)}%`);
+  const rise = (times_) => `${Math.round((times_ - 1) * 100)}%`;
+
+  function driftText(c) {
+    const m = MEASURE[c.measure] || {};
+    if (m.unit) return `from ${c.first.toFixed(1)} to ${c.last.toFixed(1)} ${m.unit}`;
+    if (m.power) return `${change(Math.exp(c.last - c.first) - 1)} from first day to last`;
+    return c.last > c.first ? "rising" : "falling";
+  }
+
+  const FOUND = {
+    single: (c) => `Closest: ${nameOf(c.measure)}, ${when(c.phase)}. ${shuffles(c.p)} of shuffles do as well.`,
+    together: (c) => `${shuffles(c.p)} of shuffles do as well.`,
+    planted: (c) => (c.caught == null ? `Misses even a ${rise(c.missed)} rise.` : `Catches a ${rise(c.caught)} rise${c.missed == null ? "" : `, misses ${rise(c.missed)}`}.`),
+    end: (c) => `The true end ranks ${pct(c.rank)} of the way down the list, and ${pct(c.rank_silent)} on silent days. A guess would land at 50%.`,
+    drift: (c) => `Closest: ${nameOf(c.measure)}, ${driftText(c)}. ${shuffles(c.p)} of shuffles do as well.`,
+  };
+
+  function effectTable() {
+    const box = document.getElementById("effect");
+    if (!box) return;
+    box.hidden = !data.effect; // needs a few days of each kind
+    if (!data.effect) return;
+    for (const row of box.querySelectorAll("tr[data-check]")) {
+      const key = row.dataset.check;
+      const c = data.effect[key];
+      const [, , found, cell] = row.cells;
+      found.textContent = FOUND[key](c);
+      let { tone, text } = VERDICTS[c.verdict];
+      if (key === "planted") text = c.verdict === "seen" ? "Sharp enough" : "Large effects only";
+      cell.replaceChildren();
+      html("span", `verdict verdict-${tone}`, text, cell);
+    }
+  }
+
+  function effectInsight() {
+    const e = data.effect;
+    if (!e) return "";
+    const c = e.single;
+    if (c.verdict === "seen") return `A difference is seen in ${nameOf(c.measure)}, ${when(c.phase)}.`;
+    if (c.verdict === "early") {
+      const silent = e.more_silent ? `, ${e.more_silent} of them silent` : "";
+      return `No difference is seen, but it is too early to say there is none: that takes at least ${e.more_sittings} more ${e.more_sittings === 1 ? "sitting" : "sittings"}${silent}.`;
+    }
+    const { caught } = e.planted;
+    return `No difference is seen${caught == null ? "" : `. A change in alpha smaller than ${rise(caught)} could still be missed`}.`;
+  }
+
+  effectTable();
+
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-effect": effectInsight })) {
     const node = document.getElementById(id);
     if (node) node.textContent = say();
   }
