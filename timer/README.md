@@ -4,12 +4,12 @@
 
 <img src="screenshot.png" alt="The timer in light mode, 5:16 left in the meditation block" width="460">
 
-One HTML page, nothing to install. It runs the 13:46 session from the [session timeline](../docs/session-timeline.md): five blocks of 1 – 2 – 7:46 – 2 – 1 minutes. At each cue it rings a soft bell and speaks: "Close your eyes", "Start the meditation", "End of meditation. Keep your eyes closed", "Open your eyes" and, at the end, "Stop the recording".
+One HTML page, nothing to install. It runs the 13:46 session from the [session timeline](../docs/session-timeline.md): five blocks of 1 – 2 – 7:46 – 2 – 1 minutes. At each cue it rings a soft bell and speaks: "Session started. Keep your eyes open", "Close your eyes", "Start the meditation", "End of meditation. Keep your eyes closed", "Open your eyes" and, at the end, "Stop the recording".
 
 ## Use
 
 1. Open `index.html` in a browser and press **Test sound** to check the volume.
-2. Start the EEG recording ([setup](../docs/start-recording.md)), then press **Start**.
+2. Start the EEG recording ([setup](../docs/start-recording.md)), then press **Start**. The first cue plays right away: if you do not hear it, turn the volume up before closing your eyes.
 3. Follow the cues. Keep the window visible: browsers slow timers in hidden tabs. The page keeps the screen awake where the browser allows it.
 4. When it says so, stop the recording and press **Download log**.
 
