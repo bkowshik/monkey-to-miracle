@@ -144,12 +144,18 @@
   }
 
   // One tooltip per chart; rows are built with textContent, never innerHTML.
+  // It goes right of the point, else left, else under it, so it never covers what the pointer
+  // is on. Room is measured on the page, not in the chart: the calendar is only as wide as its
+  // squares, and a tooltip squeezed into it landed on the day being hovered.
+  const TIP_GAP = 14; // between the tooltip and what it points at
+  const TIP_EDGE = 8; // kept clear of the window's edges
   function tooltip(container) {
     let tip = container.querySelector(".viz-tip");
     if (!tip) tip = html("div", "viz-tip", null, container);
     tip.hidden = true;
     return {
-      show(px, py, title, rows) {
+      // half: half the size of what is pointed at, such as a calendar square, so the tooltip clears all of it.
+      show(px, py, title, rows, half = 0) {
         tip.replaceChildren();
         html("div", "tip-title", title, tip);
         for (const r of rows) {
@@ -161,11 +167,25 @@
           html("span", "", r.label, row);
         }
         tip.hidden = false;
+        tip.style.left = "0px"; // measured where it can't be squeezed
         const tw = tip.offsetWidth;
-        let left = px + 14;
-        if (left + tw > container.clientWidth) left = px - tw - 14;
-        tip.style.left = `${Math.max(0, left)}px`;
-        tip.style.top = `${Math.max(0, py - tip.offsetHeight / 2)}px`;
+        const th = tip.offsetHeight;
+        const box = container.getBoundingClientRect();
+        const minLeft = TIP_EDGE - box.left; // the window's edges, in the chart's own pixels
+        const maxRight = document.documentElement.clientWidth - TIP_EDGE - box.left;
+        const off = half + TIP_GAP;
+        let left = px + off;
+        let top = Math.max(0, py - th / 2);
+        if (left + tw > maxRight) {
+          left = px - off - tw;
+          if (left < minLeft) {
+            // No room on either side: under the point, as centred on it as the window allows.
+            left = Math.max(minLeft, Math.min(maxRight - tw, px - tw / 2));
+            top = py + off;
+          }
+        }
+        tip.style.left = `${left}px`;
+        tip.style.top = `${top}px`;
       },
       hide() {
         tip.hidden = true;
@@ -302,7 +322,7 @@
         if (!d.ok) el("circle", { class: "cal-flag", cx: x + cell / 2, cy: y + cell / 2, r: cell * 0.22 }, f.svg);
         const show = () => {
           hoverIn(f.svg, d.date);
-          tip.show(x + cell, y + cell / 2, d.title, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })));
+          tip.show(x + cell / 2, y + cell / 2, d.title, CHECKS.map((c) => ({ color: d.checks[c.key].ok ? "var(--status-good)" : "var(--status-warn)", value: d.checks[c.key].ok ? "✓" : "!", label: `${c.label}: ${c.value(d.checks)}` })), cell / 2);
         };
         sq.addEventListener("pointerenter", show);
         sq.addEventListener("pointerleave", () => {
