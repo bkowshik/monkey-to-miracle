@@ -726,7 +726,7 @@
   // ---------- what each chart shows so far, in a sentence ----------
 
   const across = days.length > 1 ? `Across ${days.length} days` : `On ${last.label}`;
-  const onDays = (k) => (k.days.length > 1 ? `on ${count(k)}` : `on the ${k.label}`);
+  const onDays = (k) => (k.days.length > 1 ? `on the median of ${count(k)}` : `on the ${k.label}`); // the numbers are medians: not every day moves that way
   const sentence = (t) => t[0].toUpperCase() + t.slice(1);
 
   function habitInsight() {
