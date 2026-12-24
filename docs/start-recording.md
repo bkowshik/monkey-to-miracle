@@ -32,15 +32,21 @@ System Settings → Privacy & Security → Bluetooth → **Google Chrome** on.
 1. Nuprep on each spot. Wipe with alcohol. Let dry.
 2. Gel electrodes on. Snap the wires:
 
-| Wire | Pin | Spot |
-|---|---|---|
-| Green | A0P | Fpz: mid-forehead, 3–4 cm above the bridge of the nose |
-| Orange | A0N | M1: left mastoid, the bony bump behind the left ear |
-| White | REF | M2: right mastoid, the bony bump behind the right ear |
+| Wire | Pin | Role | Spot |
+|---|---|---|---|
+| Green | A0P | Active | Fpz: mid-forehead, 3–4 cm above the bridge of the nose |
+| Orange | A0N | Reference | M1: left mastoid, the bony bump behind the left ear |
+| White | REF | Ground | M2: right mastoid, the bony bump behind the right ear |
 
-![Top and left-side views of the head: green on Fpz mid-forehead, orange on the left mastoid (M1), white on the right mastoid (M2)](electrodes.svg)
+![Top and left-side views of the head: green, the active electrode, on Fpz mid-forehead; orange, the reference, on the left mastoid (M1); white, the ground, on the right mastoid (M2)](electrodes.svg)
 
-The same three spots every session. Channel 1 records Fpz minus M1; REF is not part of the signal.
+The same three spots every session.
+
+- **Active**: the electrode over the spot being measured.
+- **Reference**: the electrode the active one is measured against. Channel 1 records active minus reference: Fpz minus M1.
+- **Ground**: holds the amplifier at the body's level. It is not part of the signal.
+
+The board labels the ground pin `REF`. In EEG terms the reference is the electrode on `A0N`.
 
 ### 3. Connect
 

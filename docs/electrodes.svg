@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 570" role="img" aria-labelledby="title desc">
   <title id="title">Electrode spots for every session</title>
-  <desc id="desc">Two views of the head. Top view, nose up, and left side view. The green wire goes on Fpz, mid-forehead, 3 to 4 cm above the bridge of the nose, on pin A0P. The orange wire goes on M1, the left mastoid, the bony bump behind the left ear, on pin A0N. The white wire goes on M2, the right mastoid, behind the right ear, on pin REF. Channel 1 records Fpz minus M1. The other 10-20 positions are drawn in gray for orientation.</desc>
+  <desc id="desc">Two views of the head. Top view, nose up, and left side view. The green wire, the active electrode, goes on Fpz, mid-forehead, 3 to 4 cm above the bridge of the nose, on pin A0P. The orange wire, the reference, goes on M1, the left mastoid, the bony bump behind the left ear, on pin A0N. The white wire, the ground, goes on M2, the right mastoid, behind the right ear, on the pin the board labels REF. Channel 1 records active minus reference: Fpz minus M1. The ground is not part of the signal. The other 10-20 positions are drawn in gray for orientation.</desc>
   <style>
     text { font-family: "Instrument Sans", system-ui, sans-serif; font-size: 14px; fill: #30302e; }
     .heading { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; fill: #6b6a63; }
@@ -122,22 +122,26 @@
   <line class="rule" x1="40" y1="414" x2="680" y2="414"/>
   <text class="muted" x="88" y="436">Wire</text>
   <text class="muted" x="160" y="436">Pin</text>
-  <text class="muted" x="216" y="436">Spot</text>
+  <text class="muted" x="216" y="436">Role</text>
+  <text class="muted" x="302" y="436">Spot</text>
 
   <circle class="green" cx="66" cy="462" r="8"/>
   <text x="88" y="462" dominant-baseline="central">Green</text>
   <text class="strong" x="160" y="462" dominant-baseline="central">A0P</text>
-  <text x="216" y="462" dominant-baseline="central"><tspan class="strong">Fpz</tspan>, mid-forehead, 3–4 cm above the bridge of the nose</text>
+  <text x="216" y="462" dominant-baseline="central">Active</text>
+  <text x="302" y="462" dominant-baseline="central"><tspan class="strong">Fpz</tspan>, mid-forehead, 3–4 cm above the bridge of the nose</text>
 
   <circle class="orange" cx="66" cy="490" r="8"/>
   <text x="88" y="490" dominant-baseline="central">Orange</text>
   <text class="strong" x="160" y="490" dominant-baseline="central">A0N</text>
-  <text x="216" y="490" dominant-baseline="central"><tspan class="strong">M1</tspan>, left mastoid: the bony bump behind the left ear</text>
+  <text x="216" y="490" dominant-baseline="central">Reference</text>
+  <text x="302" y="490" dominant-baseline="central"><tspan class="strong">M1</tspan>, left mastoid: the bony bump behind the left ear</text>
 
   <circle class="white" cx="66" cy="518" r="8"/>
   <text x="88" y="518" dominant-baseline="central">White</text>
   <text class="strong" x="160" y="518" dominant-baseline="central">REF</text>
-  <text x="216" y="518" dominant-baseline="central"><tspan class="strong">M2</tspan>, right mastoid: the bony bump behind the right ear</text>
+  <text x="216" y="518" dominant-baseline="central">Ground</text>
+  <text x="302" y="518" dominant-baseline="central"><tspan class="strong">M2</tspan>, right mastoid: the bony bump behind the right ear</text>
 
-  <text class="muted" x="360" y="554" text-anchor="middle">Channel 1 records Fpz minus M1. REF holds the amplifier at the body's level; it is not part of the signal.</text>
+  <text class="muted" x="360" y="554" text-anchor="middle">Channel 1 records Fpz minus M1. The ground, on the pin the board labels REF, is not part of the signal.</text>
 </svg>
