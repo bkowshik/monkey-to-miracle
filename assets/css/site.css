@@ -359,6 +359,9 @@ a { color: inherit; }
 .has-selection .viz-chart .line-solo { opacity: 0.7; }
 .viz-chart .line-day.is-hover { stroke: var(--day-pin); stroke-width: 1.5; opacity: 0.9; }
 .viz-chart .line-day.is-selected { stroke: var(--day-pin); stroke-width: 2.25; opacity: 1; }
+/* Through the seven minutes: the latest sitting looks pinned until a day is. */
+.viz:not(.has-selection) .line-latest { stroke: var(--day-pin); stroke-width: 2.25; opacity: 1; }
+.viz:not(.has-selection) #chart-course .line-day:not(.line-latest, .is-hover) { opacity: calc(var(--faint) * 0.6); }
 .viz-chart .mark.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
 /* Orange like the pinned line; the shape still tells the kind of day. !important beats the dot's inline colour. */
 .viz-chart .mark.is-selected { fill: var(--day-pin) !important; stroke: var(--foreground); stroke-width: 2; }

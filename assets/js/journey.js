@@ -245,6 +245,7 @@
         if (n.dataset.raise != null) n.parentNode.appendChild(n); // draw it on top
       });
     }
+    courseLegend();
   }
 
 
@@ -743,6 +744,124 @@
     legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: count(k) })));
   }
 
+  // ---------- through the seven minutes: five metrics, each in windows as short as it allows ----------
+
+  // The number of windows is the length of each list; scripts/journey.py sets it (COURSE).
+  const COURSE = [
+    { key: "gaps", name: "alpha's gaps", title: "Alpha gaps · time without the relaxed rhythm", fmt: pct },
+    { key: "muscle", name: "muscle", title: "Muscle · tension in the face, jaw or neck", fmt: times, log: true, average: 1 },
+    { key: "speed", name: "alpha's speed", title: "Alpha's speed · faster or slower", average: 0, fmt: (v) => (v == null ? "–" : `${signed(+v.toFixed(2))} Hz`) },
+    { key: "swings", name: "alpha's swings", title: "Alpha's swings · how much it waxes and wanes", average: 1, fmt: (v) => (v == null ? "–" : change(v - 1)) },
+    { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
+  ];
+  const SEVEN = (END - MEDITATE) / 60; // minutes
+  const windowOf = (n) => {
+    const s = Math.round((SEVEN * 60) / n);
+    return s < 60 ? `every ${s} s` : "every minute";
+  };
+
+  // The latest sitting stands out in this chart until another day is pinned.
+  const latest = days.filter((d) => d.course).pop();
+  function courseLegend() {
+    if (!latest) return;
+    const day = pinned ? byDate.get(pinned).label : `${latest.label}, the latest sitting`;
+    legend(document.getElementById("course-legend"), [{ color: "var(--day-pin)", label: day }, ...kindKey(), { plain: true, label: "Click a line to follow another day" }]);
+  }
+
+  function courseChart() {
+    const box = document.getElementById("chart-course");
+    const list = days.filter((d) => d.course);
+    if (!list.length) return;
+    const narrow = box.clientWidth < 520;
+    const panelH = (i) => (narrow ? 92 : 112) * (i ? 1 : 1.7); // the gaps lead, so they get more room
+    const head = narrow ? 40 : 26; // each panel's title, with its window beside it or under it
+    const gapY = 12;
+    const topOf = (i) => COURSE.slice(0, i).reduce((y, _, j) => y + head + panelH(j) + gapY, 0) + head;
+    const f = frame(box, topOf(COURSE.length) - head - gapY + 30, { t: 0, r: 12, b: 30, l: 52 });
+    const x = scale(0, SEVEN, f.x0, f.x1);
+
+    const panels = COURSE.map((m, i) => {
+      const top = topOf(i);
+      const bottom = top + panelH(i);
+      const n = list[0].course[m.key].length;
+      const at = (k) => ((k + 0.5) / n) * SEVEN; // the middle of window k
+      const to = m.log ? Math.log2 : (v) => v;
+      const all = list.flatMap((d) => d.course[m.key]).filter((v) => v != null).map(to);
+      const pad = (Math.max(...all) - Math.min(...all)) * 0.06;
+      const lo = m.key === "gaps" ? 0 : Math.min(...all) - pad;
+      const y = scale(lo, Math.max(...all) + pad, bottom - 2, top + 2);
+      el("text", { class: "panel-title", x: f.x0, y: top - (narrow ? 25 : 10) }, f.svg).textContent = m.title;
+      el("text", { class: "panel-stat", x: narrow ? f.x0 : f.x1, y: top - 10, "text-anchor": narrow ? "start" : "end" }, f.svg).textContent = windowOf(n);
+      const marks = m.log ? [0.25, 0.5, 1, 2, 4, 8].filter((v) => to(v) >= y.invert(bottom) && to(v) <= y.invert(top)) : ticks(y.invert(bottom), y.invert(top), 4);
+      for (const v of marks) {
+        el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(to(v)), y2: y(to(v)) }, f.svg);
+        el("text", { x: f.x0 - 8, y: y(to(v)) + 3.5, "text-anchor": "end" }, f.svg).textContent = v === m.average ? "average" : m.fmt(v);
+      }
+      el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
+      const path = (vals) => {
+        let p = "";
+        let pen = false;
+        vals.forEach((v, k) => {
+          if (v == null) return (pen = false);
+          p += `${pen ? "L" : "M"}${x(at(k)).toFixed(1)},${y(to(v)).toFixed(1)}`;
+          pen = true;
+        });
+        return p;
+      };
+      const strong = kindLines(f, (d) => (d.course ? d.course[m.key] : Array(n).fill(null)), path);
+      return { ...m, top, bottom, n, at, strong, y: (v) => y(to(v)) };
+    });
+
+    for (let k = 0; k <= SEVEN; k++) {
+      el("text", { x: x(k), y: f.y0 + 18, "text-anchor": k === SEVEN ? "end" : "middle" }, f.svg).textContent = k === SEVEN ? `${k} min` : `${k}`;
+    }
+    f.svg.querySelectorAll(`[data-day="${latest.date}"]`).forEach((n) => {
+      n.classList.add("line-latest");
+      n.parentNode.appendChild(n); // over the other days
+    });
+    courseLegend();
+
+    // Hover: the day whose line is nearest the pointer, in the panel under it.
+    const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
+    const tip = tooltip(box);
+    const hit = el("rect", { class: "hit", x: f.x0, y: 0, width: f.x1 - f.x0, height: f.y0 }, f.svg);
+    let near = null;
+    const move = (e) => {
+      const [px, py] = pointer(f, e);
+      const p = panels.find((q) => py <= q.bottom + gapY / 2) || panels[panels.length - 1];
+      const k = Math.max(0, Math.min(p.n - 1, Math.floor((x.invert(px) / SEVEN) * p.n)));
+      cross.setAttribute("x1", x(p.at(k)));
+      cross.setAttribute("x2", x(p.at(k)));
+      cross.setAttribute("visibility", "visible");
+      near = null;
+      let dist = 28;
+      for (const d of list) {
+        const v = d.course[p.key][k];
+        if (v == null) continue;
+        const gap = Math.abs(p.y(v) - py);
+        if (gap < dist) {
+          dist = gap;
+          near = d;
+        }
+      }
+      hoverIn(f.svg, near && near.date);
+      const span = `${mmss((k / p.n) * SEVEN * 60)}–${mmss(((k + 1) / p.n) * SEVEN * 60)}`;
+      const rows = p.strong.filter(({ kind, med }) => med[k] != null && !(near && kind.days.length === 1 && kind.days[0] === near)).map(({ kind, med }) => ({ color: kind.color, value: p.fmt(med[k]), label: strongLabel(kind) }));
+      if (near) rows.unshift({ color: "var(--day-pin)", value: p.fmt(near.course[p.key][k]), label: `${p.name}, ${span}` });
+      tip.show(px, py, near ? near.title : `${sentence(p.name)}, ${span}`, rows);
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerleave", () => {
+      cross.setAttribute("visibility", "hidden");
+      hoverIn(f.svg, null);
+      tip.hide();
+    });
+    hit.addEventListener("click", (e) => {
+      move(e);
+      if (near) pin(near.date);
+    });
+  }
+
   // ---------- what each chart shows so far, in a sentence ----------
 
   const across = days.length > 1 ? `Across ${days.length} days` : `On ${last.label}`;
@@ -821,6 +940,44 @@
       ? ` ${sentence(onDays(KIND.silent))}, ${first.name}'s ${movement(phases(first.name, KIND.silent))} and ${second.name}'s ${movement(phases(second.name, KIND.silent))}.`
       : "";
     return `${where}, ${first.name}'s share ${movement(first.v)} and ${second.name}'s ${movement(second.v)}.${silent}${stateContext(kind)}`;
+  }
+
+  // The latest sitting's alpha gaps, first minute to seventh, beside each kind's median day.
+  function latestInsight() {
+    if (!latest) return "";
+    const minute = (d, k) => {
+      const v = d.course.gaps;
+      const part = v.slice((k * v.length) / SEVEN, ((k + 1) * v.length) / SEVEN).filter((q) => q != null);
+      return part.length ? part.reduce((a, q) => a + q, 0) / part.length : null;
+    };
+    const ends = (list) => [0, SEVEN - 1].map((k) => median(list.map((d) => minute(d, k))));
+    const [first, end] = ends([latest]);
+    if (first == null || end == null) return "";
+    const kinds = KINDS.map((k) => [k, k.days.filter((d) => d.course)]).filter(([, list]) => list.length > 1);
+    const usual = kinds.map(([k, list]) => `${pct(ends(list)[0])} to ${pct(ends(list)[1])} on the median ${k.label}`).join(" and ");
+    return `On ${latest.label}, my latest sitting, alpha was missing ${pct(first)} of the time in the first minute and ${pct(end)} in the seventh.${usual ? ` It goes from ${usual}.` : ""}`;
+  }
+
+  // Which metrics climb or fall through the seven minutes on nearly every day. A day's direction is
+  // the slope of a straight line through its windows, so one odd window can't set it.
+  const NEARLY_ALL = 0.85;
+  function courseInsight() {
+    const list = days.filter((d) => d.course);
+    if (list.length < 4) return "";
+    const slope = (v) => v.reduce((a, q, k) => a + (q == null ? 0 : q * (k - (v.length - 1) / 2)), 0);
+    const lean = COURSE.map((m) => {
+      const up = list.filter((d) => slope(d.course[m.key]) > 0);
+      const rises = up.length * 2 > list.length;
+      const most = Math.max(up.length, list.length - up.length);
+      const silent = list.filter((d) => d.kind === "silent");
+      return { m, most, rises, steady: most >= NEARLY_ALL * list.length, silentToo: silent.length > 0 && silent.every((d) => up.includes(d) === rises) };
+    });
+    const same = lean.filter((q) => q.steady);
+    if (!same.length) return "None of the five climbs or falls the same way on nearly every day.";
+    const said = same.map(({ m, most, rises }) => `${m.name} ${rises ? "climbs" : "falls"} on ${most} of ${list.length} days`).join(" and ");
+    const rest = COURSE.length - same.length;
+    const silent = same.every((q) => q.silentToo) ? ", every silent day included" : "";
+    return `${sentence(said)}${silent}.${rest ? ` The other ${rest === 1 ? "one rises" : `${["", "", "two", "three", "four"][rest]} rise`} on some days and ${rest === 1 ? "falls" : "fall"} on others.` : ""}`;
   }
 
   // Does alpha fall without the meditation too? The rule was set before the first silent day:
@@ -926,7 +1083,7 @@
 
   effectTable();
 
-  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-effect": effectInsight })) {
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-effect": effectInsight })) {
     const node = document.getElementById(id);
     if (node) node.textContent = say();
   }
@@ -937,6 +1094,7 @@
     "chart-calendar": calendarChart,
     "chart-state": stateChart,
     "chart-compare": compareChart,
+    "chart-course": courseChart,
     "chart-alpha": alphaChart,
   };
   // Labels are placed by their measured width, so draw again once the web fonts are in.
