@@ -403,6 +403,9 @@
         const edge = g === segs[0] || g === segs[segs.length - 1];
         if (row === 0 && w > g.x1 - g.x0) left = g === segs[0] ? g.x1 - 1 - w : edge ? g.x0 + 1 : left;
         left = Math.max(2, Math.min(f.width - w - 2, left));
+        // A tight name slides a little to clear the one on its left, rather than move up a row.
+        const clear = Math.max(...taken[row].filter(([l]) => l < left).map(([, r]) => r + 3));
+        if (row === 0 && !edge && clear > left && clear + w <= g.x1 + 4) left = clear;
         const fits = (row > 0 || edge || w <= g.x1 - g.x0 + 6) && taken[row].every(([l, r]) => left >= r + 3 || left + w <= l - 3);
         if (!fits) {
           text.remove();
@@ -416,10 +419,18 @@
     }
   }
 
-  // Every chart over time shares one look: panels of one height, the same left and right edges, and a
-  // dashed line at each minute with its number under it.
+  // Every chart over time shares one look: panels of one height, the same left and right edges, a dashed
+  // line at each minute, and both axes named on every panel, so each one can be read on its own.
   const panelHeight = (width) => (width < 640 ? 112 : 140);
-  const EDGE = { l: 52, r: 12 };
+  const AXIS_H = 42; // under a panel: the minutes' numbers, then the axis title
+  const EDGE = { l: 68, r: 12 };
+  function xTitle(f, text, bottom) {
+    el("text", { class: "axis-title", x: (f.x0 + f.x1) / 2, y: bottom + 36, "text-anchor": "middle" }, f.svg).textContent = text;
+  }
+  function yTitle(f, text, top, bottom) {
+    const y = (top + bottom) / 2;
+    el("text", { class: "axis-title", x: 11, y, transform: `rotate(-90 11 ${y})`, "text-anchor": "middle" }, f.svg).textContent = text;
+  }
 
   // Minutes 0 to 7 are the meditation's. The rest before counts back from the start of the instructions
   // (−1, −2, −3) and the rest after counts on from the end of the meditation (+1, +2, +3), so the eyes
@@ -433,10 +444,9 @@
   function minuteLines(f, marks, top, bottom) {
     for (const { x } of marks) el("line", { class: "minute", x1: x, x2: x, y1: top, y2: bottom }, f.svg);
   }
-  function minuteLabels(f, marks) {
-    const text = (t, x, anchor) => (el("text", { x, y: f.y0 + 18, "text-anchor": anchor }, f.svg).textContent = t);
-    for (const { label, x } of marks) text(label, x, "middle");
-    text("min", f.x0 - 16, "end"); // under the y axis, clear of the first minute
+  function minuteAxis(f, marks, bottom) {
+    for (const { label, x } of marks) el("text", { x, y: bottom + 18, "text-anchor": "middle" }, f.svg).textContent = label;
+    xTitle(f, "Minutes", bottom);
   }
 
   // When a step falls, counted as on the axis.
@@ -523,7 +533,7 @@
     const box = document.getElementById("chart-alpha");
     const tlH = timelineH(box.clientWidth);
     const head = 24; // the title, between the timeline and the plot as in the charts below
-    const f = frame(box, tlH + head + panelHeight(box.clientWidth) + 30, { t: tlH + head, b: 30, ...EDGE });
+    const f = frame(box, tlH + head + panelHeight(box.clientWidth) + AXIS_H, { t: tlH + head, b: AXIS_H, ...EDGE });
     const x = scale(0, X_MAX, f.x0, f.x1);
     const y = scale(0, 0.8, f.y0, f.y1);
 
@@ -535,7 +545,8 @@
     gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
     const minutes = TIMER_MINUTES.map((m) => ({ ...m, x: x(m.t) }));
     minuteLines(f, minutes, f.y1, f.y0);
-    minuteLabels(f, minutes);
+    minuteAxis(f, minutes, f.y0);
+    yTitle(f, "Share of signal", f.y1, f.y0);
 
     const grid = STEPS.map((s) => s.mid);
     const path = (vals) => {
@@ -589,7 +600,7 @@
     const gapY = 12;
     const heading = narrow ? 0 : 14; // "before → during → after", over the numbers; in the legend where it's narrow
     const top0 = timelineH(box.clientWidth) + 2 + heading;
-    const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 30, { t: top0, b: 30, ...EDGE });
+    const f = frame(box, top0 + STATE.length * (head + panelH + AXIS_H) + (STATE.length - 1) * gapY, { t: top0, b: AXIS_H, ...EDGE });
     const x = scale(CLOSE, OPEN, f.x0, f.x1);
     const at = (k) => x(steps[k].mid);
     const minutes = TIMER_MINUTES.filter((m) => m.t >= CLOSE && m.t <= OPEN).map((m) => ({ ...m, x: x(m.t) }));
@@ -627,7 +638,7 @@
     ], top0 - heading - 4);
 
     const panels = STATE.map((b, i) => {
-      const top = top0 + i * (head + panelH + gapY) + head;
+      const top = top0 + i * (head + panelH + AXIS_H + gapY) + head;
       const bottom = top + panelH;
       const all = list.flatMap((d) => d.state[b.key]).filter((v) => v != null);
       let lo = Math.min(...all);
@@ -644,6 +655,8 @@
         el("text", { x: f.x0 - 8, y: y(v) + 3.5, "text-anchor": "end" }, f.svg).textContent = pct(v);
       }
       minuteLines(f, minutes, top, bottom);
+      minuteAxis(f, minutes, bottom);
+      yTitle(f, "Share of 4–30 Hz", top, bottom);
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
       const path = (vals) => {
         let p = "";
@@ -678,11 +691,10 @@
       return { ...b, top, bottom, y, strong };
     });
 
-    minuteLabels(f, minutes);
     legend(document.getElementById("state-legend"), [...kindKey(), ...(narrow ? [{ plain: true, label: "Numbers: before → during → after" }] : [])]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
-    const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
+    const cross = el("path", { class: "crosshair", visibility: "hidden" }, f.svg);
     const tip = tooltip(box);
     const hit = el("rect", { class: "hit", x: f.x0, y: top0, width: f.x1 - f.x0, height: f.y0 - top0 }, f.svg);
     let near = null;
@@ -690,9 +702,8 @@
       const [px, py] = pointer(f, e);
       let k = 0;
       for (let j = 1; j < n; j++) if (Math.abs(at(j) - px) < Math.abs(at(k) - px)) k = j;
-      const panel = panels.find((p) => py <= p.bottom + gapY / 2) || panels[panels.length - 1];
-      cross.setAttribute("x1", at(k));
-      cross.setAttribute("x2", at(k));
+      const panel = panels.find((p) => py <= p.bottom + AXIS_H + gapY / 2) || panels[panels.length - 1];
+      cross.setAttribute("d", panels.map((p) => `M${at(k)},${p.top}V${p.bottom}`).join(""));
       cross.setAttribute("visibility", "visible");
       near = null;
       let dist = 28;
@@ -737,7 +748,7 @@
     const narrow = box.clientWidth < 520;
     const rowH = 26;
     const gapY = 14;
-    const m = { t: 22, r: EDGE.r, b: 26, l: narrow ? 92 : 124 };
+    const m = { t: 22, r: 18, b: AXIS_H, l: narrow ? 92 : 124 };
     const f = frame(box, m.t + STATE.length * 2 * rowH + (STATE.length - 1) * gapY + m.b, m);
     const all = list.flatMap((d) => STATE.flatMap((b) => d.change[b.key])).filter((v) => v != null);
     const x = scale(Math.min(-0.1, Math.floor(Math.min(...all) * 10 - 0.4) / 10), Math.max(0.1, Math.ceil(Math.max(...all) * 10 + 0.4) / 10), f.x0, f.x1);
@@ -746,6 +757,7 @@
       el("text", { x: x(v), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = change(v).replace("±", "");
     }
     el("text", { x: x(0), y: 12, "text-anchor": "middle" }, f.svg).textContent = "same as the rest before";
+    xTitle(f, "Change in power from the rest before", f.y0);
     const tip = tooltip(box);
     STATE.forEach((b, i) => {
       PHASES.forEach((phase, j) => {
@@ -797,11 +809,11 @@
 
   // The number of steps is the length of each list; scripts/journey.py sets it (COURSE_PARTS).
   const COURSE = [
-    { key: "gaps", name: "alpha's gaps", title: "Alpha gaps · time without the relaxed rhythm", fmt: pct },
-    { key: "muscle", name: "muscle", title: "Muscle · tension in the face, jaw or neck", fmt: times, log: true, average: 1 },
-    { key: "speed", name: "alpha's speed", title: "Alpha's speed · faster or slower", average: 0, fmt: (v) => (v == null ? "–" : `${signed(+v.toFixed(2))} Hz`) },
-    { key: "swings", name: "alpha's swings", title: "Alpha's swings · how much it waxes and wanes", average: 1, fmt: (v) => (v == null ? "–" : change(v - 1)) },
-    { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
+    { key: "gaps", name: "alpha's gaps", title: "Alpha gaps · time without the relaxed rhythm", axis: "Share of time", fmt: pct },
+    { key: "muscle", name: "muscle", title: "Muscle · tension in the face, jaw or neck", axis: "vs day's average", fmt: times, log: true, average: 1 },
+    { key: "speed", name: "alpha's speed", title: "Alpha's speed · faster or slower", axis: "vs day's average", average: 0, fmt: (v) => (v == null ? "–" : `${signed(+v.toFixed(2))} Hz`) },
+    { key: "swings", name: "alpha's swings", title: "Alpha's swings · how much it comes and goes", axis: "vs day's average", average: 1, fmt: (v) => (v == null ? "–" : change(v - 1)) },
+    { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", axis: "vs day's average", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
   ];
 
   function courseChart() {
@@ -811,8 +823,8 @@
     const panelH = panelHeight(box.clientWidth);
     const head = 24; // each panel's title
     const gapY = 12;
-    const topOf = (i) => i * (head + panelH + gapY) + head;
-    const f = frame(box, topOf(COURSE.length) - head - gapY + 30, { t: 0, b: 30, ...EDGE });
+    const topOf = (i) => i * (head + panelH + AXIS_H + gapY) + head;
+    const f = frame(box, topOf(COURSE.length) - head - gapY, { t: 0, b: AXIS_H, ...EDGE });
     const x = scale(0, SEVEN, f.x0, f.x1);
     const minutes = MINUTES.map((m) => ({ label: `${m}`, x: x(m) }));
 
@@ -833,6 +845,8 @@
         el("text", { x: f.x0 - 8, y: y(to(v)) + 3.5, "text-anchor": "end" }, f.svg).textContent = v === m.average ? "average" : m.fmt(v);
       }
       minuteLines(f, minutes, top, bottom);
+      minuteAxis(f, minutes, bottom);
+      yTitle(f, m.axis, top, bottom);
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
       const path = (vals) => {
         let p = "";
@@ -848,20 +862,18 @@
       return { ...m, top, bottom, n, at, strong, y: (v) => y(to(v)) };
     });
 
-    minuteLabels(f, minutes);
     legend(document.getElementById("course-legend"), kindKey());
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
-    const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
+    const cross = el("path", { class: "crosshair", visibility: "hidden" }, f.svg);
     const tip = tooltip(box);
     const hit = el("rect", { class: "hit", x: f.x0, y: 0, width: f.x1 - f.x0, height: f.y0 }, f.svg);
     let near = null;
     const move = (e) => {
       const [px, py] = pointer(f, e);
-      const p = panels.find((q) => py <= q.bottom + gapY / 2) || panels[panels.length - 1];
+      const p = panels.find((q) => py <= q.bottom + AXIS_H + gapY / 2) || panels[panels.length - 1];
       const k = Math.max(0, Math.min(p.n - 1, Math.floor((x.invert(px) / SEVEN) * p.n)));
-      cross.setAttribute("x1", x(p.at(k)));
-      cross.setAttribute("x2", x(p.at(k)));
+      cross.setAttribute("d", panels.map((q) => `M${x(p.at(k))},${q.top}V${q.bottom}`).join(""));
       cross.setAttribute("visibility", "visible");
       near = null;
       let dist = 28;
