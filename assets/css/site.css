@@ -275,7 +275,7 @@ a { color: inherit; }
 .viz-figure { margin: 1.25rem 0 2rem; }
 
 /* The research table fills its wide figure; on a phone each row becomes a card, so the verdict stays in view. */
-.prose .research table { display: table; margin: 0; }
+.prose .research table { display: table; margin: 0; font-size: 1rem; }
 .prose .research th:nth-child(1) { width: 34%; }
 .prose .research th:nth-child(2) { width: 48%; }
 
@@ -305,7 +305,7 @@ a { color: inherit; }
 .verdict-no::before { content: "\2715"; }
 .verdict-open { --tone: var(--status-warn); }
 .verdict-open::before { content: "?"; }
-.verdict-note { display: block; margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted-foreground); }
+.verdict-note { display: block; margin-top: 0.3rem; font-size: 0.9rem; color: var(--muted-foreground); }
 .research .viz-legend { margin-bottom: 0.9rem; padding-right: 0; }
 @media (max-width: 40rem) {
   .prose .research table, .prose .research tbody, .prose .research tr, .prose .research td { display: block; }
@@ -321,13 +321,9 @@ a { color: inherit; }
   .prose .compare td:nth-child(4) { padding-top: 0.45rem; }
 }
 
-.viz-figure figcaption {
-  margin-top: 0.4rem;
-  font-family: var(--sans);
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: var(--muted-foreground);
-}
+/* Captions are sentences, so they read like the body text: its font and size, starting at its column. */
+.viz-figure figcaption { margin-top: 0.9rem; }
+.viz-wide figcaption { margin-left: max(0px, calc(50% - 18.625rem)); }
 
 .viz-chart { position: relative; width: 100%; font-family: var(--sans); }
 .viz-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -439,7 +435,8 @@ a { color: inherit; }
   margin: 0 0 0.6rem;
   padding-right: 0.7rem;
   font-family: var(--sans);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
   color: var(--muted-foreground);
 }
 
@@ -453,7 +450,7 @@ a { color: inherit; }
 /* Calendar of sittings, one square per day. Its key sits beside it, or below where there is no room. */
 .calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; }
 .calendar .viz-chart { flex: 0 1 auto; width: auto; max-width: 100%; }
-.calendar figcaption { flex: 1 1 21rem; margin-top: 0; }
+.calendar figcaption { flex: 1 1 21rem; margin-top: 0; font-family: var(--sans); font-size: 0.9rem; line-height: 1.45; color: var(--muted-foreground); }
 #calendar-key { display: grid; grid-template-columns: auto auto; width: fit-content; row-gap: 0.3rem; margin: 0; }
 #calendar-key dt { padding-right: 1.25rem; color: var(--foreground); white-space: nowrap; }
 #calendar-key dd { margin: 0; }
@@ -482,10 +479,10 @@ a { color: inherit; }
 .viz-details summary { cursor: pointer; color: var(--ink-soft); }
 
 /* The method and caveats behind the charts, one short paragraph each, linked from the captions. */
-.prose .viz-notes p { font-family: var(--sans); font-size: 0.85rem; line-height: 1.55; color: var(--muted-foreground); scroll-margin-top: 1rem; }
+.prose .viz-notes p { scroll-margin-top: 1rem; }
 .prose .viz-notes strong { color: var(--foreground); }
 
-.prose .viz-sources { margin-top: 2.5rem; font-family: var(--sans); font-size: 0.85rem; color: var(--muted-foreground); }
+.prose .viz-sources { margin-top: 2.5rem; }
 .viz h3 { margin-top: 2.5rem; }
 
 @media (max-width: 40rem) {
