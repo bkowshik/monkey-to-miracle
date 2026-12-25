@@ -293,7 +293,8 @@
     const tip = tooltip(box);
 
     ["Mon", "", "Wed", "", "Fri", "", "Sun"].forEach((name, r) => {
-      if (name) el("text", { x: 0, y: f.y1 + r * (cell + gap) + cell - 1 }, f.svg).textContent = name;
+      // Right up against its row of squares, with its capitals centred on them.
+      if (name) el("text", { x: f.x0 - 5, y: f.y1 + r * (cell + gap) + cell / 2 + 4, "text-anchor": "end" }, f.svg).textContent = name;
     });
     let lastMonth = -1;
     let labelEnd = -Infinity; // where the last month name ends, so names never collide
