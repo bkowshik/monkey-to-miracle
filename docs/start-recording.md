@@ -40,7 +40,7 @@ System Settings → Privacy & Security → Bluetooth → **Google Chrome** on.
 
 ![Top and left-side views of the head: green, the active electrode, on Fpz mid-forehead; orange, the reference, on the left mastoid (M1); white, the ground, on the right mastoid (M2)](electrodes.svg)
 
-The same three spots every session.
+The same three spots every session. New stickers? Add a line to the [sticker log](stickers.md).
 
 - **Active**: the electrode over the spot being measured.
 - **Reference**: the electrode the active one is measured against. Channel 1 records active minus reference: Fpz minus M1.
