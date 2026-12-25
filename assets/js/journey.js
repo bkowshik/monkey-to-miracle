@@ -360,6 +360,7 @@
   // The sitting, stretch by stretch. Only the seven minutes of meditation are highlighted;
   // the instructions before them are their own stretch.
   const MEDITATE = PLAY + data.instructions_s;
+  const SEVEN = (END - MEDITATE) / 60; // minutes
   const STRETCH = {
     open: { label: "eyes open", short: "open" },
     closed: { label: "eyes closed", short: "closed" },
@@ -423,14 +424,22 @@
     }
   }
 
-  function minuteAxis(f, x, narrow) {
-    const label = "min";
-    for (const m of ticks(0, X_MAX / 60, narrow ? 5 : 8)) {
-      if (x(m * 60) > f.x1 - 24) continue;
-      el("text", { x: x(m * 60), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = `${m}`;
-    }
-    el("text", { x: f.x1, y: f.y0 + 18, "text-anchor": "end" }, f.svg).textContent = label;
+  // The meditation's own minutes, marked the same way in every chart over time: a dashed line at each,
+  // its number under it. px(m) is where minute m falls; rests are the names of the stretches around them.
+  const MINUTES = Array.from({ length: SEVEN + 1 }, (_, m) => m);
+  function minuteLines(f, px, top, bottom) {
+    for (const m of MINUTES) el("line", { class: "minute", x1: px(m), x2: px(m), y1: top, y2: bottom }, f.svg);
   }
+  function minuteLabels(f, px, unit, rests = []) {
+    const label = (text, x, anchor) => (el("text", { x, y: f.y0 + 18, "text-anchor": anchor }, f.svg).textContent = text);
+    for (const m of MINUTES) label(`${m}`, px(m), "middle");
+    if (unit) label("min", px(SEVEN) + 6, "start");
+    for (const [name, x] of rests) label(name, x, "middle");
+  }
+
+  // Where a step falls: a time within the meditation, or the stretch around it.
+  const stepName = (s) =>
+    s.to <= PLAY ? "before" : s.from >= END ? "after" : s.to <= MEDITATE ? "instructions" : `${mmss(s.from - MEDITATE)}–${mmss(s.to - MEDITATE)}`;
 
   // Lines get fainter as days add up, so 100 of them read as a cloud, not a tangle.
   // Set once, so a single day has the same shade in every chart.
@@ -520,7 +529,9 @@
     timeline(f, TIMER_BLOCKS.map((b) => ({ kind: b.kind, x0: x(b.from), x1: x(b.to) })), f.y1 - head - 2);
     el("text", { class: "panel-title", x: f.x0, y: f.y1 - 9 }, f.svg).textContent = "Alpha · share of the whole signal";
     gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
-    minuteAxis(f, x, narrow);
+    const px = (m) => x(MEDITATE + m * 60);
+    minuteLines(f, px, f.y1, f.y0);
+    minuteLabels(f, px, !narrow, [["before", x(PLAY / 2)], ["after", x((END + X_MAX) / 2)]]);
 
     const grid = STEPS.map((s) => s.mid);
     const path = (vals) => {
@@ -542,7 +553,7 @@
       y: (v) => y(Math.min(0.8, v)),
       value: (d, k) => d.alpha.share[k],
       fmt: pct,
-      where: (k) => `${mmss(STEPS[k].from)}–${mmss(STEPS[k].to)} · ${blockAt(grid[k])}`,
+      where: (k) => [...new Set([stepName(STEPS[k]), blockAt(grid[k])])].join(" · "),
       strong,
     });
   }
@@ -566,10 +577,7 @@
     // Along the x axis: the timer, from the eyes closing to their opening. The instructions have no points.
     const steps = STEPS.filter((s) => s.from >= CLOSE && s.to <= OPEN && !(s.from >= PLAY && s.to <= MEDITATE));
     const n = steps.length;
-    const where = (k) => {
-      const s = steps[k];
-      return s.to <= PLAY ? "before" : s.from >= END ? "after" : `${mmss(s.from - MEDITATE)}–${mmss(s.to - MEDITATE)}`;
-    };
+    const where = (k) => stepName(steps[k]);
 
     const narrow = box.clientWidth < 640; // too narrow for a panel's title and its numbers on one line
     const panelH = narrow ? 100 : 124;
@@ -580,6 +588,7 @@
     const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 28, { t: top0, r: 12, b: 28, l: 44 });
     const x = scale(CLOSE, OPEN, f.x0, f.x1);
     const at = (k) => x(steps[k].mid);
+    const px = (m) => x(MEDITATE + m * 60);
 
     // Each kind's three numbers sit in columns as wide as their headings, so the arrows line up all the way down.
     const NAMES = ["before", "during", "after"];
@@ -629,6 +638,7 @@
         el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(v), y2: y(v) }, f.svg);
         el("text", { x: f.x0 - 8, y: y(v) + 3.5, "text-anchor": "end" }, f.svg).textContent = pct(v);
       }
+      minuteLines(f, px, top, bottom);
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
       const path = (vals) => {
         let p = "";
@@ -663,10 +673,7 @@
       return { ...b, top, bottom, y, strong };
     });
 
-    // The meditation's own minutes, as in the charts through the seven minutes.
-    const axis = [["before", (CLOSE + PLAY) / 2], ["after", (END + OPEN) / 2]];
-    for (let m = 0; MEDITATE + m * 60 <= END; m++) axis.push([m * 60 === END - MEDITATE && !narrow ? `${m} min` : `${m}`, MEDITATE + m * 60]);
-    for (const [label, t] of axis) el("text", { x: x(t), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
+    minuteLabels(f, px, !narrow, [["before", x((CLOSE + PLAY) / 2)], ["after", x((END + OPEN) / 2)]]);
     legend(document.getElementById("state-legend"), [...kindKey(), ...(narrow ? [{ plain: true, label: "Numbers: before → during → after" }] : [])]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
@@ -791,7 +798,6 @@
     { key: "swings", name: "alpha's swings", title: "Alpha's swings · how much it waxes and wanes", average: 1, fmt: (v) => (v == null ? "–" : change(v - 1)) },
     { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
   ];
-  const SEVEN = (END - MEDITATE) / 60; // minutes
 
   function courseChart() {
     const box = document.getElementById("chart-course");
@@ -821,6 +827,7 @@
         el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(to(v)), y2: y(to(v)) }, f.svg);
         el("text", { x: f.x0 - 8, y: y(to(v)) + 3.5, "text-anchor": "end" }, f.svg).textContent = v === m.average ? "average" : m.fmt(v);
       }
+      minuteLines(f, x, top, bottom);
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
       const path = (vals) => {
         let p = "";
@@ -836,9 +843,7 @@
       return { ...m, top, bottom, n, at, strong, y: (v) => y(to(v)) };
     });
 
-    for (let k = 0; k <= SEVEN; k++) {
-      el("text", { x: x(k), y: f.y0 + 18, "text-anchor": k === SEVEN ? "end" : "middle" }, f.svg).textContent = k === SEVEN ? `${k} min` : `${k}`;
-    }
+    minuteLabels(f, x, !narrow);
     legend(document.getElementById("course-legend"), kindKey());
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
