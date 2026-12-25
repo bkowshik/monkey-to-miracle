@@ -440,7 +440,7 @@
   root.style.setProperty("--faint", faint(days.length));
 
   // Each kind has a strong line: the median of its days, or the day itself while there is only one.
-  const strongLabel = (k) => (k.days.length > 1 ? `median of ${count(k)}` : `${count(k)}, ${k.days[0].label}`);
+  const strongLabel = (k) => (k.days.length > 1 ? `median of ${k.label}s` : `${count(k)}, ${k.days[0].label}`);
   const kindKey = () => KINDS.map((k) => ({ color: k.color, label: strongLabel(k) }));
 
   // Draws each kind's days and its strong line, and returns the strong values, one list per kind.
@@ -579,13 +579,37 @@
     const slot = (k) => (k === 0 ? 0 : k === n - 1 ? n + 0.25 : k + 0.85);
     const where = (k) => (k === 0 ? "before" : k === n - 1 ? "after" : `minute ${k}`);
 
-    const narrow = box.clientWidth < 520;
+    const narrow = box.clientWidth < 640; // too narrow for a panel's title and its numbers on one line
     const panelH = narrow ? 100 : 124;
     const head = narrow ? 40 : 24; // each panel's title, with its summary beside it or under it
     const gapY = 12;
-    const top0 = timelineH(box.clientWidth) + 2;
+    const heading = narrow ? 0 : 14; // "before → during → after", over the numbers; in the legend where it's narrow
+    const top0 = timelineH(box.clientWidth) + 2 + heading;
     const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 28, { t: top0, r: 12, b: 28, l: 44 });
     const x = scale(slot(0) - 0.55, slot(n - 1) + 0.55, f.x0, f.x1);
+
+    // Each kind's three numbers sit in columns as wide as their headings, so the arrows line up all the way down.
+    const NAMES = ["before", "during", "after"];
+    const ARROW = 20;
+    const widths = NAMES.map((name) => {
+      const t = el("text", { class: "panel-stat" }, f.svg);
+      t.textContent = name;
+      const w = t.getComputedTextLength() || textWidth(name);
+      t.remove();
+      return Math.max(w, 26);
+    });
+    const wide = widths.reduce((a, w) => a + w, 2 * ARROW);
+    const cols = KINDS.map((_, i) => {
+      const left = f.x1 - wide - (KINDS.length - 1 - i) * (wide + 36);
+      const at = widths.map((w, j) => left + widths.slice(0, j).reduce((a, v) => a + v + ARROW, 0) + w / 2);
+      return { left, at, arrows: [0, 1].map((j) => at[j] + widths[j] / 2 + ARROW / 2) };
+    });
+    const statRow = (col, y, texts, cls) => {
+      texts.forEach((v, j) => (el("text", { class: `panel-stat ${cls}`, x: col.at[j], y, "text-anchor": "middle" }, f.svg).textContent = v));
+      col.arrows.forEach((ax) => (el("text", { class: "panel-stat", x: ax, y, "text-anchor": "middle" }, f.svg).textContent = "→"));
+    };
+    if (!narrow) cols.forEach((col) => statRow(col, top0 + 1, NAMES, ""));
+
     const restX1 = x(slot(0) + 0.55);
     const medX0 = x(slot(1) - 0.5);
     const medX1 = x(slot(minutes) + 0.5);
@@ -594,7 +618,7 @@
       { kind: "instructions", x0: restX1, x1: medX0 },
       { kind: "meditation", x0: medX0, x1: medX1 },
       { kind: "closed", x0: medX1, x1: f.x1 },
-    ], top0 - 4);
+    ], top0 - heading - 4);
 
     const panels = STATE.map((b, i) => {
       const top = top0 + i * (head + panelH + gapY) + head;
@@ -626,16 +650,23 @@
       const strong = kindLines(f, (d) => (d.state ? d.state[b.key] : blank), path);
 
       // The summary: each kind's median day before, during (the mean of its minutes) and after.
-      const stat = el("text", { class: "panel-stat", x: narrow ? f.x0 : f.x1, y: top - 9, "text-anchor": narrow ? "start" : "end" }, f.svg);
-      KINDS.forEach((kind, i) => {
-        el("tspan", {}, stat).textContent = i ? "     " : "";
-        el("tspan", {}, stat).textContent = kind.shape === "circle" ? "● " : "◆ ";
-        stat.lastChild.style.fill = kind.color;
-        phases(b.key, kind).forEach((v, j) => {
-          if (j) el("tspan", {}, stat).textContent = " → ";
-          el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
+      if (narrow) {
+        const stat = el("text", { class: "panel-stat", x: f.x0, y: top - 9 }, f.svg);
+        KINDS.forEach((kind, i) => {
+          el("tspan", {}, stat).textContent = i ? "     " : "";
+          el("tspan", {}, stat).textContent = kind.shape === "circle" ? "● " : "◆ ";
+          stat.lastChild.style.fill = kind.color;
+          phases(b.key, kind).forEach((v, j) => {
+            if (j) el("tspan", {}, stat).textContent = " → ";
+            el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
+          });
         });
-      });
+      } else {
+        KINDS.forEach((kind, i) => {
+          marker(f.svg, kind.shape, cols[i].left - 9, top - 13, 4, kind.color);
+          statRow(cols[i], top - 9, phases(b.key, kind).map(pct), "panel-stat-value");
+        });
+      }
       return { ...b, top, bottom, y, strong };
     });
 
@@ -643,7 +674,7 @@
       const label = k === 0 ? "before" : k === n - 1 ? "after" : `${k}`;
       el("text", { x: x(slot(k)), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
     }
-    legend(document.getElementById("state-legend"), [...kindKey(), { plain: true, label: "Numbers: before → during → after" }]);
+    legend(document.getElementById("state-legend"), [...kindKey(), ...(narrow ? [{ plain: true, label: "Numbers: before → during → after" }] : [])]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
@@ -863,8 +894,8 @@
 
   // ---------- what each chart shows so far, in a sentence ----------
 
-  const typical = days.length > 1 ? `On the median of ${days.length} days` : `On ${last.label}`;
-  const onDays = (k) => (k.days.length > 1 ? `on the median of ${count(k)}` : `on the ${k.label}`); // the numbers are medians: not every day moves that way
+  const typical = days.length > 1 ? "On the median day" : `On ${last.label}`;
+  const onDays = (k) => `on the ${k.days.length > 1 ? "median " : ""}${k.label}`; // the numbers are medians: not every day moves that way
   const sentence = (t) => t[0].toUpperCase() + t.slice(1);
 
   function habitInsight() {
