@@ -73,8 +73,7 @@
     .map((k) => ({ ...k, days: days.filter((d) => d.kind === k.key) }))
     .filter((k) => k.days.length);
   const KIND = Object.fromEntries(KINDS.map((k) => [k.key, k]));
-  const count = (k, n = k.days.length) => `${n} ${k.label}${n === 1 ? "" : "s"}`;
-  for (const d of days) d.title = `${d.long} · ${KIND[d.kind].label}`;
+  for (const d of days) d.title = `${d.long} · ${d.kind}`;
 
   // ---------- helpers ----------
 
@@ -438,7 +437,7 @@
   root.style.setProperty("--faint", faint(days.length));
 
   // Each kind has a strong line: the median of its days, or the day itself while there is only one.
-  const strongLabel = (k) => (k.days.length > 1 ? `median of ${k.label}s` : `${count(k)}, ${k.days[0].label}`);
+  const strongLabel = (k) => (k.days.length > 1 ? `${k.key} median` : `${k.key}, ${k.days[0].label}`);
   const kindKey = () => KINDS.map((k) => ({ color: k.color, label: strongLabel(k) }));
 
   // Draws each kind's days and its strong line, and returns the strong values, one list per kind.
@@ -839,7 +838,7 @@
     for (let k = 0; k <= SEVEN; k++) {
       el("text", { x: x(k), y: f.y0 + 18, "text-anchor": k === SEVEN ? "end" : "middle" }, f.svg).textContent = k === SEVEN ? `${k} min` : `${k}`;
     }
-    legend(document.getElementById("course-legend"), [...kindKey(), { plain: true, label: "Click a line to follow one day" }]);
+    legend(document.getElementById("course-legend"), kindKey());
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
@@ -911,7 +910,7 @@
   }
 
   // The sentence uses the chart's own numbers, alpha's share of the signal. The verdict comes from
-  // check 1, which compares alpha's own strength; strengthInsight gives those numbers in the caption.
+  // check 1, which compares alpha's own strength; strengthInsight gives those numbers in the notes.
   const strength = (when) => median(days.map((d) => d.checks.reactivity[when]));
   function sensorInsight() {
     const jumps = days.map((d) => d.checks.reactivity);

@@ -306,7 +306,7 @@ a { color: inherit; }
 .verdict-open { --tone: var(--status-warn); }
 .verdict-open::before { content: "?"; }
 .verdict-note { display: block; margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted-foreground); }
-.research .viz-legend { margin-bottom: 0.9rem; }
+.research .viz-legend { margin-bottom: 0.9rem; padding-right: 0; }
 @media (max-width: 40rem) {
   .prose .research table, .prose .research tbody, .prose .research tr, .prose .research td { display: block; }
   .prose .research thead { display: none; }
@@ -434,8 +434,10 @@ a { color: inherit; }
 .viz-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
+  justify-content: flex-end; /* top right on every chart, in line with the plot's edge */
+  gap: 0.35rem 1rem;
   margin: 0 0 0.6rem;
+  padding-right: 0.7rem;
   font-family: var(--sans);
   font-size: 0.8rem;
   color: var(--muted-foreground);
@@ -478,6 +480,10 @@ a { color: inherit; }
 
 .viz-details { margin: 2rem 0; font-family: var(--sans); font-size: 0.95rem; }
 .viz-details summary { cursor: pointer; color: var(--ink-soft); }
+
+/* The method and caveats behind the charts, one short paragraph each, linked from the captions. */
+.prose .viz-notes p { font-family: var(--sans); font-size: 0.85rem; line-height: 1.55; color: var(--muted-foreground); scroll-margin-top: 1rem; }
+.prose .viz-notes strong { color: var(--foreground); }
 
 .prose .viz-sources { margin-top: 2.5rem; font-family: var(--sans); font-size: 0.85rem; color: var(--muted-foreground); }
 .viz h3 { margin-top: 2.5rem; }
