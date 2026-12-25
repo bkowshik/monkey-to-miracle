@@ -511,14 +511,16 @@
     const box = document.getElementById("chart-alpha");
     const narrow = box.clientWidth < 520;
     const tlH = timelineH(box.clientWidth);
-    const f = frame(box, (narrow ? 224 : 294) + tlH, { t: tlH, r: 10, b: 30, l: 40 });
+    const head = 24; // the title, between the timeline and the plot as in the charts below
+    const f = frame(box, (narrow ? 224 : 294) + tlH + head, { t: tlH + head, r: 10, b: 30, l: 40 });
     const x = scale(0, X_MAX, f.x0, f.x1);
     const y = scale(0, 0.8, f.y0, f.y1);
 
     for (const b of TIMER_BLOCKS) {
       if (b.fill) el("rect", { x: x(b.from), y: f.y1, width: x(b.to) - x(b.from), height: f.y0 - f.y1 }, f.svg).style.fill = b.fill;
     }
-    timeline(f, TIMER_BLOCKS.map((b) => ({ kind: b.kind, x0: x(b.from), x1: x(b.to) })), f.y1 - 2);
+    timeline(f, TIMER_BLOCKS.map((b) => ({ kind: b.kind, x0: x(b.from), x1: x(b.to) })), f.y1 - head - 2);
+    el("text", { class: "panel-title", x: f.x0, y: f.y1 - 9 }, f.svg).textContent = "Alpha · share of the whole signal";
     gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
     minuteAxis(f, x, narrow);
 
@@ -884,18 +886,33 @@
     return `${withKinds}. ${good}.`;
   }
 
+  // The sentence uses the chart's own numbers, alpha's share of the signal. The verdict comes from
+  // check 1, which compares alpha's own strength; strengthInsight gives those numbers in the caption.
+  const strength = (when) => median(days.map((d) => d.checks.reactivity[when]));
   function sensorInsight() {
     const jumps = days.map((d) => d.checks.reactivity);
-    const pre = median(jumps.map((j) => j.pre));
-    const post = median(jumps.map((j) => j.post));
+    const pre = strength("pre");
+    const post = strength("post");
     if (pre == null || post == null) return "";
-    const fact = `${across}, closing them made it ${times(pre)} stronger at the start of the sitting and ${times(post)} at the end`;
+    // The median day's share in one stretch of the timer, from the points drawn in it.
+    const share = (from, to) => {
+      const at = Array.from({ length: Math.floor((to - from) / STEP) }, (_, k) => from + (k + 0.5) * STEP);
+      return pct(median(days.map((d) => median(at.map((t) => shareAt(d, t))))));
+    };
+    const fact = `${across}, closing them took it from ${share(0, CLOSE)} of the signal to ${share(CLOSE, PLAY)}, and opening them at the end dropped it from ${share(END, OPEN)} to ${share(OPEN, X_MAX)}`;
     const weakPre = (v) => v == null || v < T.reactivity_min;
     const weakPost = (v) => v == null || v < T.reactivity_post_min;
     if (weakPre(pre) || weakPost(post)) return `${fact}. That is too weak to trust the rhythms below yet.`;
     const both = jumps.filter((j) => weakPre(j.pre) && weakPost(j.post)).length; // days that fell short before and after
     if (both) return `${fact}. ${both} ${both === 1 ? "day" : "days"} fell short both times.`;
     return `${fact}, so the sensor is hearing the brain.`;
+  }
+
+  function strengthInsight() {
+    const pre = strength("pre");
+    const post = strength("post");
+    if (pre == null || post == null) return "";
+    return `Alpha itself gets stronger, ${times(pre)} at the start and ${times(post)} at the end, which is what "Alpha reacts" checks in the calendar.`;
   }
 
   // "falls from 70% to 59%", before to after; the chart itself gives the number during meditation.
@@ -1081,7 +1098,7 @@
 
   effectTable();
 
-  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-effect": effectInsight })) {
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-strength": strengthInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-effect": effectInsight })) {
     const node = document.getElementById(id);
     if (node) node.textContent = say();
   }
