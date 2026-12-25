@@ -863,7 +863,7 @@
 
   // ---------- what each chart shows so far, in a sentence ----------
 
-  const across = days.length > 1 ? `Across ${days.length} days` : `On ${last.label}`;
+  const typical = days.length > 1 ? `On the median of ${days.length} days` : `On ${last.label}`;
   const onDays = (k) => (k.days.length > 1 ? `on the median of ${count(k)}` : `on the ${k.label}`); // the numbers are medians: not every day moves that way
   const sentence = (t) => t[0].toUpperCase() + t.slice(1);
 
@@ -899,7 +899,7 @@
       const at = Array.from({ length: Math.floor((to - from) / STEP) }, (_, k) => from + (k + 0.5) * STEP);
       return pct(median(days.map((d) => median(at.map((t) => shareAt(d, t))))));
     };
-    const fact = `${across}, closing them took it from ${share(0, CLOSE)} of the signal to ${share(CLOSE, PLAY)}, and opening them at the end dropped it from ${share(END, OPEN)} to ${share(OPEN, X_MAX)}`;
+    const fact = `${typical}, closing them took it from ${share(0, CLOSE)} of the signal to ${share(CLOSE, PLAY)}, and opening them at the end dropped it from ${share(END, OPEN)} to ${share(OPEN, X_MAX)}`;
     const weakPre = (v) => v == null || v < T.reactivity_min;
     const weakPost = (v) => v == null || v < T.reactivity_post_min;
     if (weakPre(pre) || weakPost(post)) return `${fact}. That is too weak to trust the rhythms below yet.`;
@@ -912,7 +912,7 @@
     const pre = strength("pre");
     const post = strength("post");
     if (pre == null || post == null) return "";
-    return `Alpha itself gets stronger, ${times(pre)} at the start and ${times(post)} at the end, which is what "Alpha reacts" checks in the calendar.`;
+    return `Alpha itself gets stronger, by a median of ${times(pre)} at the start and ${times(post)} at the end, which is what "Alpha reacts" checks in the calendar.`;
   }
 
   // "falls from 70% to 59%", before to after; the chart itself gives the number during meditation.
