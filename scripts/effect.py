@@ -24,6 +24,9 @@ little. The checks, with rules that stay the same as days are added:
 5. Day to day: is the rest before the sitting drifting with the date? Over every
    order of the days, corrected for all measures.
 
+The report also compares the first minute of the meditation with the seventh, on both
+kinds of day. That is not one of the five checks: it has no verdict and is not published.
+
 BAR is stricter than the usual 0.05 because the checks run after every sitting.
 In simulated sittings with no effect at all, a daily look at check 1 over 60 days
 crossed 0.05 at some point in 35% of runs, and 0.005 in 6%. With few days even a perfect split
@@ -140,6 +143,14 @@ def block_means(windows, blocks):
                          (("before", "closed/pre"), ("during", "meditation"), ("after", "closed/post"))})
 
 
+def first_last(windows, blocks):
+    """Each measure in the first and the last minute of the meditation. None if either has no clean EEG."""
+    a, z = blocks["meditation"]
+    part = (z - a) / J.MEDITATION_PARTS
+    ends = [windows[(windows.t >= s) & (windows.t + J.WIN_S <= s + part)][list(MEASURES)].mean() for s in (a, z - part)]
+    return [[float(v) for v in m] for m in ends] if np.isfinite(ends).all() else None
+
+
 def plant(x, blocks, times):
     """The recording with alpha power during the meditation multiplied by `times`."""
     a, z = (int(v * FS) for v in blocks["meditation"])
@@ -176,7 +187,8 @@ def digest(x, blocks, kind):
         return {col: [float(v) for v in m.loc[list(MEASURES), col]] for col in m}
 
     windows = measure(x, blocks)
-    out = {"kind": kind, "end_rank": end_rank(windows, blocks), "means": {"1": means(x, windows)}}
+    out = {"kind": kind, "end_rank": end_rank(windows, blocks), "means": {"1": means(x, windows)},
+           "first_last": first_last(windows, blocks)}
     if kind == "meditation":
         out["means"].update({f"{k:g}": means(plant(x, blocks, k)) for k in PLANTED})
     values = [v for m in out["means"].values() for col in m.values() for v in col]
@@ -365,6 +377,19 @@ def report(digests, silent):
             print(f"   {label:34s}{show(g[i], unit):>10s}{show(lo[i], unit) + ' to ' + show(hi[i], unit):>22s}   {sure:.0%} {side}{flag}")
         flagged = int((np.maximum(lean, 1 - lean) >= LEAN).sum())
         print(f"   {flagged} of {len(names)} flagged; luck alone flags about {2 * (1 - LEAN) * len(names):.0f}.")
+
+    minutes = [d["first_last"] for d in digests]
+    if all(minutes):
+        shift = np.array([np.subtract(last, first) for first, last in minutes])
+        _, p = relabel(shift, silent)
+        print("\nThe seventh minute of the meditation against the first: average, days that rise, lowest to highest\n")
+        print(f"   {'':34s}{'meditation days':>40s}{'silent days':>40s}{'p':>8s}")
+        for i, name in enumerate(names):
+            label, unit = MEASURES[name]
+            cells = [f"{show(v.mean(), unit)} {(v > 0).sum()}/{len(v)} ({show(v.min(), unit)} to {show(v.max(), unit)})"
+                     for v in (shift[~silent, i], shift[silent, i])]
+            print(f"   {label:34s}{cells[0]:>40s}{cells[1]:>40s}{p[i]:>8.2f}")
+        print("   p: the share of labellings in which luck gives some measure a gap between the kinds as large as this one.")
 
     def rise(v):
         return "none" if v is None else f"+{100 * (v - 1):.0f}%"
