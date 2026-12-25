@@ -239,15 +239,18 @@
   function showPin() {
     root.querySelectorAll(".is-selected").forEach((n) => n.classList.remove("is-selected"));
     root.classList.toggle("has-selection", pinned != null);
+    // A median dot can sit exactly on a day's dot. It goes over the days, and the pinned day goes over it.
+    root.querySelectorAll(".mark-median").forEach((n) => n.parentNode.appendChild(n));
     if (pinned) {
       root.querySelectorAll(`[data-day="${pinned}"]`).forEach((n) => {
         n.classList.add("is-selected");
         if (n.dataset.raise != null) n.parentNode.appendChild(n); // draw it on top
       });
     }
-    courseLegend();
   }
 
+  // A day keeps its kind's colour, and turns orange only once it is pinned.
+  const dayColor = (d) => (d.date === pinned ? "var(--day-pin)" : KIND[d.kind].color);
 
   // Hover only marks the day inside the chart under the pointer.
   function hoverIn(svg, date) {
@@ -432,7 +435,9 @@
   }
 
   // Lines get fainter as days add up, so 100 of them read as a cloud, not a tangle.
+  // Set once, so a single day has the same shade in every chart.
   const faint = (n) => (n > 60 ? 0.1 : n > 20 ? 0.18 : n > 5 ? 0.35 : 0.7);
+  root.style.setProperty("--faint", faint(days.length));
 
   // Each kind has a strong line: the median of its days, or the day itself while there is only one.
   const strongLabel = (k) => (k.days.length > 1 ? `median of ${count(k)}` : `${count(k)}, ${k.days[0].label}`);
@@ -442,11 +447,10 @@
   // values(d) gives a day's numbers along the chart; path turns a list of numbers into a line.
   function kindLines(f, values, path) {
     const lines = el("g", {}, f.svg);
-    lines.style.setProperty("--faint", faint(days.length));
     const strong = KINDS.map((k) => {
       for (const d of k.days) {
         const solo = k.days.length === 1 ? " line-solo" : "";
-        el("path", { class: `line line-day${solo}`, d: path(values(d)), "data-day": d.date, "data-raise": "" }, lines).style.setProperty("--kind", k.color);
+        el("path", { class: `line line-day day-${k.key}${solo}`, d: path(values(d)), "data-day": d.date, "data-raise": "" }, lines).style.setProperty("--kind", k.color);
       }
       const lists = k.days.map(values);
       return { kind: k, med: lists[0].map((_, i) => median(lists.map((v) => v[i]))) };
@@ -482,7 +486,7 @@
       }
       hoverIn(f.svg, near && near.date);
       if (!near) return tip.hide();
-      const rows = [{ color: "var(--day-pin)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
+      const rows = [{ color: dayColor(near), value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
       for (const { kind, med } of opts.strong) {
         if (med[k] != null && near !== (kind.days.length === 1 && kind.days[0])) rows.push({ color: kind.color, value: opts.fmt(med[k]), label: strongLabel(kind) });
       }
@@ -665,7 +669,7 @@
       }
       hoverIn(f.svg, near && near.date);
       // Near a day's line: that day's three rhythms. Otherwise each kind's strong line, in the panel under the pointer.
-      if (near) tip.show(px, py, `${near.title} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-pin)", value: pct(near.state[p.key][k]), label: p.key })));
+      if (near) tip.show(px, py, `${near.title} · ${where(k)}`, panels.map((p) => ({ color: dayColor(near), value: pct(near.state[p.key][k]), label: p.key })));
       else tip.show(px, py, `${panel.key[0].toUpperCase()}${panel.key.slice(1)} · ${where(k)}`, panel.strong.map(({ kind, med }) => ({ color: kind.color, value: pct(med[k]), label: strongLabel(kind) })));
     };
     hit.addEventListener("pointermove", move);
@@ -676,7 +680,10 @@
     });
     hit.addEventListener("click", (e) => {
       move(e);
-      if (near) pin(near.date);
+      if (near) {
+        pin(near.date);
+        move(e); // the tooltip's key follows the pin
+      }
     });
   }
 
@@ -716,9 +723,13 @@
           for (const d of k.days) {
             const v = d.change?.[b.key][j];
             if (v == null) continue;
-            marker(marks, k.shape, x(v), cy, 5, k.color, { class: "mark", "data-day": d.date, "data-raise": "" });
+            marker(marks, k.shape, x(v), cy, 5, k.color, { class: `mark day-${k.key}${k.days.length === 1 ? " mark-solo" : ""}`, "data-day": d.date, "data-raise": "" });
             dots.push({ d, v });
           }
+        }
+        for (const k of KINDS) {
+          const mid = median(k.days.map((d) => d.change?.[b.key][j]));
+          if (k.days.length > 1 && mid != null) marker(marks, k.shape, x(mid), cy, 6, k.color, { class: "mark-median" });
         }
         const hit = el("rect", { class: "hit", x: f.x0, y: cy - rowH / 2, width: f.x1 - f.x0, height: rowH }, f.svg);
         let near = null;
@@ -741,7 +752,7 @@
         });
       });
     });
-    legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: count(k) })));
+    legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: strongLabel(k) })));
   }
 
   // ---------- through the seven minutes: five metrics, all in the same 30 s steps ----------
@@ -755,14 +766,6 @@
     { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
   ];
   const SEVEN = (END - MEDITATE) / 60; // minutes
-
-  // The latest sitting stands out in this chart until another day is pinned.
-  const latest = days.filter((d) => d.course).pop();
-  function courseLegend() {
-    if (!latest) return;
-    const day = pinned ? byDate.get(pinned).label : `${latest.label}, the latest sitting`;
-    legend(document.getElementById("course-legend"), [{ color: "var(--day-pin)", label: day }, ...kindKey(), { plain: true, label: "Click a line to follow another day" }]);
-  }
 
   function courseChart() {
     const box = document.getElementById("chart-course");
@@ -810,11 +813,7 @@
     for (let k = 0; k <= SEVEN; k++) {
       el("text", { x: x(k), y: f.y0 + 18, "text-anchor": k === SEVEN ? "end" : "middle" }, f.svg).textContent = k === SEVEN ? `${k} min` : `${k}`;
     }
-    f.svg.querySelectorAll(`[data-day="${latest.date}"]`).forEach((n) => {
-      n.classList.add("line-latest");
-      n.parentNode.appendChild(n); // over the other days
-    });
-    courseLegend();
+    legend(document.getElementById("course-legend"), [...kindKey(), { plain: true, label: "Click a line to follow one day" }]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
@@ -842,7 +841,7 @@
       hoverIn(f.svg, near && near.date);
       const span = `${mmss((k / p.n) * SEVEN * 60)}–${mmss(((k + 1) / p.n) * SEVEN * 60)}`;
       const rows = p.strong.filter(({ kind, med }) => med[k] != null && !(near && kind.days.length === 1 && kind.days[0] === near)).map(({ kind, med }) => ({ color: kind.color, value: p.fmt(med[k]), label: strongLabel(kind) }));
-      if (near) rows.unshift({ color: "var(--day-pin)", value: p.fmt(near.course[p.key][k]), label: `${p.name}, ${span}` });
+      if (near) rows.unshift({ color: dayColor(near), value: p.fmt(near.course[p.key][k]), label: `${p.name}, ${span}` });
       tip.show(px, py, near ? near.title : `${sentence(p.name)}, ${span}`, rows);
     };
     hit.addEventListener("pointermove", move);
@@ -853,7 +852,10 @@
     });
     hit.addEventListener("click", (e) => {
       move(e);
-      if (near) pin(near.date);
+      if (near) {
+        pin(near.date);
+        move(e); // the tooltip's key follows the pin
+      }
     });
   }
 
@@ -939,6 +941,7 @@
 
   // The latest sitting's alpha gaps, first minute to seventh, beside each kind's median day.
   function latestInsight() {
+    const latest = days.filter((d) => d.course).pop();
     if (!latest) return "";
     const minute = (d, k) => {
       const v = d.course.gaps;
