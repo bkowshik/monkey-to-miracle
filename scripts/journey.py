@@ -12,11 +12,11 @@ adding a recording and commit _data/journey.json.
 Each recording is summarised once and cached in data/processed/journey-cache/
 (local, like the raw data), so a daily run only reads the new recording. The
 cache is redone when the recording or either script changes; --rebuild redoes all.
-About 0.6 KB of summary per session: 100 sessions add about 60 KB to the page.
+About 1.2 KB of summary per session: 100 sessions add about 120 KB to the page.
 
 The summary is public, so it holds only coarse, relative numbers: shares of
 power, frequencies, ratios, times and counts. Nothing in it is in the
-recording's own units (ADC counts), and no curve is finer than 15 s. Only what
+recording's own units (ADC counts), and no curve is finer than about 30 s. Only what
 the page draws is written: public() picks those fields from each summary.
 check_public() refuses to write a field outside that list.
 
@@ -28,13 +28,15 @@ be read like the rest.
 Per session it keeps:
 
 - the state of mind: theta, alpha and beta as shares of 4-30 Hz power, in the
-  eyes-closed rest before the meditation, in each seventh of the meditation
-  (about a minute), and in the eyes-closed rest after it;
+  eyes-closed rest before the meditation, in the meditation, and in the eyes-closed
+  rest after it, every 30 s;
 - the change in each rhythm's own power, during the meditation and in the rest
   after it, as a fraction of the rest before. Shares push each other around: one
   can fall only because another grew. These can't, so days are compared on them;
 - alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
-  median of each 15 s, to the nearest percent;
+  median of each 30 s, to the nearest percent;
+- the course of the seven minutes: five metrics from the first second of the meditation to
+  the last, in steps of 30 s (COURSE), against the day's own average;
 - how far its eyes closing was from the timer's cue, to line the days up;
 - three checks that the recording can be trusted:
   1. alpha reacts to the eyes: eyes-closed over eyes-open alpha power, before
@@ -68,7 +70,7 @@ FS = 500.0
 COUNTS_PER_UNIT = 2048  # recording scale: value = counts * 2 / 2**12
 WIN_S = 4  # spectrogram window (s); 0.25 Hz resolution
 STEP_S = 1  # spectrogram step (s)
-CURVE_BIN_S = 15  # the published alpha curve is one median per this many seconds
+CHART_STEP_S = 30  # every curve on the page has one point per this many seconds, so none looks noisier than another
 ALPHA_EYES_CLOSED = 0.20  # alpha share above this = eyes closed
 BAD_PTP = 400  # a window swinging more than this (ADC counts) is a blink or movement
 BLINK_MADS = 10  # a blink is this many robust SDs high; at 5, eyes-closed ripples counted as blinks
@@ -88,6 +90,7 @@ CLOSE_CUE_S, OPEN_CUE_S = 60, 766
 INSTRUCTIONS_S = 46
 AUDIO_S = INSTRUCTIONS_S + 7 * 60
 TIMER_END_CUE_S = 646
+SITTING_S = 840  # the end of the chart: 14 minutes
 
 # Eye edges set by hand (seconds from Record), where the recording shows the detected one is wrong.
 MANUAL_EDGES = {}  # e.g. {"2026-12-15": {"close": 70}}
@@ -110,7 +113,19 @@ BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
 # left out: on a forehead electrode it is mostly eye movement, even with the eyes closed.
 STATE_BANDS = ("theta", "alpha", "beta")
 STATE_RANGE = (4, 30)
-MEDITATION_PARTS = 7  # the meditation is cut into this many equal parts, about a minute each
+MEDITATION_PARTS = 7  # scripts/effect.py compares the first and last of this many parts, about a minute each
+REST_PARTS = 4  # each eyes-closed rest, about two minutes, in steps of about 30 s
+
+# The course of the seven minutes: five metrics, all cut into the same 14 parts of 30 s, so the charts
+# can be read against each other. How far to trust each one: every part was split into two halves that
+# share no data, and the halves' curves compared, on the first nine days (1 is perfect agreement):
+#   gaps 0.85   muscle 0.87   speed 0.63   swings 0.57   complexity 0.65
+# At 60 s only swings gains much (0.77). Theta reaches 0.32, and 0.50 at 60 s, so it is left out. Beta
+# is left out because muscle swamps it.
+COURSE = ("gaps", "muscle", "speed", "swings", "complexity")
+COURSE_PARTS = 14
+GAP_LEVEL = 0.5  # alpha is in a gap below this many times its median height in the rest before
+MUSCLE_BAND = (30, 45)
 
 
 def recordings(raw: Path) -> list[Path]:
@@ -166,6 +181,74 @@ def blink_times(x):
     mad = 1.4826 * np.median(np.abs(y - np.median(y)))
     peaks, _ = signal.find_peaks(np.abs(y), height=BLINK_MADS * mad, distance=int(0.3 * FS))
     return peaks / FS
+
+
+def timer_steps() -> list[float]:
+    """Where each step of the alpha curve starts, in seconds of the timer, and where the last one ends.
+
+    Each stretch of the sitting is cut into whole steps of about CHART_STEP_S, so no step mixes eyes open and closed."""
+    play = next(t for t, label in CUES if label == "Start the meditation")
+    marks = [0, CLOSE_CUE_S, play, play + INSTRUCTIONS_S, TIMER_END_CUE_S, OPEN_CUE_S, SITTING_S]
+    starts = [a + (z - a) * i / n for a, z in zip(marks, marks[1:]) for n in [round((z - a) / CHART_STEP_S)] for i in range(n)]
+    return [round(s, 1) for s in starts] + [SITTING_S]
+
+
+def course(x, blocks) -> dict | None:
+    """The COURSE metrics through the meditation, one number per part. None where a part, or all of it, has too little clean EEG.
+
+    gaps: share of the time alpha is under GAP_LEVEL times its height in the rest before.
+    muscle: 30-45 Hz power, times the day's own average.
+    speed: alpha centre frequency, Hz above or below the day's own average.
+    swings: how much alpha's height varies within the part (SD over mean), times the day's own average.
+    complexity: Lempel-Ziv complexity of 4 s pieces, times the day's own average."""
+    import effect  # here, not at the top: effect.py imports this file
+
+    envelope = np.abs(signal.hilbert(effect.band_pass(x, *BANDS["alpha"])))
+    broad = effect.band_pass(x, 1, LOWPASS_HZ)
+    a, z = blocks["closed/pre"]
+    gap = envelope < GAP_LEVEL * np.median(envelope[int(a * FS):int(z * FS)])
+    start, stop = blocks["meditation"]
+    n = int(2 * FS)
+    rows, pieces = [], []
+    for t in np.arange(start, stop - 2, 1):
+        i = int(t * FS)
+        w, e = x[i:i + n], envelope[i:i + n]
+        if np.ptp(w) > BAD_PTP:
+            continue
+        f, p = signal.periodogram(w, FS, window="hann")
+        am = (f >= 7) & (f <= 13)
+        muscle = p[(f >= MUSCLE_BAND[0]) & (f < MUSCLE_BAND[1])].sum()
+        rows.append((t + 1, gap[i:i + n].mean(), muscle, (f[am] * p[am]).sum(), p[am].sum(), e.mean(), (e ** 2).mean()))
+    for t in np.arange(start, stop - WIN_S, 2):
+        i = int(t * FS)
+        if np.ptp(x[i:i + int(WIN_S * FS)]) <= BAD_PTP:
+            b = broad[i:i + int(WIN_S * FS):4]
+            pieces.append((t + WIN_S / 2, effect.lempel_ziv((b > np.median(b)).astype(np.uint8))))
+
+    if not rows or not pieces:
+        return None
+    rows, pieces = np.array(rows), np.array(pieces)
+
+    def per_part(table, step, number):
+        part = (stop - start) / COURSE_PARTS
+        which = ((table[:, 0] - start) / part).astype(int)
+        enough = part / step / 2  # at least half of the part is clean
+        return np.array([number(table[which == k].mean(0)) if (which == k).sum() >= enough else np.nan for k in range(COURSE_PARTS)])
+
+    gaps = per_part(rows, 1, lambda m: m[1])
+    muscle = per_part(rows, 1, lambda m: np.log(m[2]))
+    speed = per_part(rows, 1, lambda m: m[3] / m[4])
+    swings = per_part(rows, 1, lambda m: np.sqrt(m[6] - m[5] ** 2) / m[5])
+    complexity = per_part(pieces, 2, lambda m: m[1])
+    out = {
+        "gaps": gaps,
+        "muscle": np.exp(muscle - np.nanmean(muscle)),
+        "speed": speed - np.nanmean(speed),
+        "swings": swings / np.nanmean(swings),
+        "complexity": complexity / np.nanmean(complexity),
+    }
+    # Complexity moves by 1-3%, and the page averages the gaps into minutes, so those two keep a third decimal.
+    return {k: [r(v, 3 if k in ("gaps", "complexity") else 2) for v in out[k]] for k in COURSE}
 
 
 def summarise(path: Path) -> dict:
@@ -254,13 +337,17 @@ def summarise(path: Path) -> dict:
         p = S[:, good].mean(axis=1) if good.sum() >= 5 else np.full(len(f), np.nan)
         return {b: p[(f >= BANDS[b][0]) & (f < BANDS[b][1])].sum() for b in STATE_BANDS}
 
-    state = change = None
+    state = phases = change = None
     if found:
         m0, m1 = blocks["meditation"]
-        part = (m1 - m0) / MEDITATION_PARTS
-        spans = [blocks["closed/pre"], *((m0 + i * part, m0 + (i + 1) * part) for i in range(MEDITATION_PARTS)), blocks["closed/post"]]
+        cut = lambda a, z, n: [(a + (z - a) * i / n, a + (z - a) * (i + 1) / n) for i in range(n)]
+        spans = [*cut(*blocks["closed/pre"], REST_PARTS), *cut(m0, m1, COURSE_PARTS), *cut(*blocks["closed/post"], REST_PARTS)]
         points = [state_at(a, z) for a, z in spans]
         state = {b: [pt[b] for pt in points] for b in STATE_BANDS}
+        # The headline numbers: each rest measured whole, which is steadier than averaging its steps.
+        whole = [state_at(*blocks["closed/pre"]), state_at(*blocks["closed/post"])]
+        during_mean = {b: np.nanmean([np.nan if v is None else v for v in state[b][REST_PARTS:-REST_PARTS]]) for b in STATE_BANDS}
+        phases = {b: [whole[0][b], r(during_mean[b], 3), whole[1][b]] for b in STATE_BANDS}
         before, during, after = (own_power(*blocks[k]) for k in ("closed/pre", "meditation", "closed/post"))
         change = {b: [r(during[b] / before[b] - 1, 2), r(after[b] / before[b] - 1, 2)] for b in STATE_BANDS}
 
@@ -281,8 +368,10 @@ def summarise(path: Path) -> dict:
            for k in ("open/pre", "closed/pre", "closed/post", "open/post")},
     }
 
-    # One median per CURVE_BIN_S seconds, to the nearest percent.
-    curve = [r(np.median(alpha[(t >= a) & (t < a + CURVE_BIN_S)]), 2) for a in np.arange(0, t[-1], CURVE_BIN_S)]
+    # One median per step of the timer, to the nearest percent, lined up on this day's eyes closing.
+    offset = r(e["close"] - CLOSE_CUE_S, 0) if e["close"] is not None else 0
+    steps = [alpha[(t >= a + offset) & (t < z + offset)] for a, z in zip(timer_steps(), timer_steps()[1:])]
+    curve = [r(np.median(s), 2) if len(s) else None for s in steps]
     return {
         "date": session_date(path),
         "kind": session_kind(path),
@@ -290,14 +379,17 @@ def summarise(path: Path) -> dict:
         "samples_lost": samples_lost,
         "edges": {k: r(v, 0) for k, v in e.items()},
         # Shift that lines this session up with the timer: its eyes closed at the "Close your eyes" cue.
-        "offset_s": r(e["close"] - CLOSE_CUE_S, 0) if e["close"] is not None else 0,
+        "offset_s": offset,
         "blocks": block_rows,
-        # Bin i covers [i * step_s, (i + 1) * step_s) seconds from Record.
-        "alpha": {"step_s": CURVE_BIN_S, "share": curve},
-        # Per band: [before, part 1 ... part 7 of the meditation, after], shares of STATE_RANGE power.
+        "alpha": {"share": curve},  # one number per step of timer_steps()
+        # Per band: REST_PARTS before, COURSE_PARTS in the meditation, REST_PARTS after; shares of STATE_RANGE power.
         "state": state,
+        # Per band: [the rest before, the meditation, the rest after], the same shares.
+        "phases": phases,
         # Per band: [during the meditation, after it], own power against the rest before.
         "change": change,
+        # Per metric: one number per 30 s of the meditation (COURSE).
+        "course": course(x, blocks) if found else None,
         "checks": {"reactivity": reactivity, "timing": timing},
     }
 
@@ -345,10 +437,11 @@ def public(s: dict) -> dict:
     return {
         "date": s["date"],
         "kind": s["kind"],
-        "offset_s": s["offset_s"],
         "alpha": s["alpha"],
         "state": s["state"],
+        "phases": s["phases"],
         "change": s["change"],
+        "course": s["course"],
         "checks": {
             "reactivity": {k: c["reactivity"][k] for k in ("pre", "post", "ok")},
             "baseline": {k: c["baseline"][k] for k in ("alpha_centre_hz", "median_centre_hz", "ok")},
@@ -360,10 +453,11 @@ def public(s: dict) -> dict:
 # Every key the public summary may hold. check_public() refuses anything else.
 PUBLIC_KEYS = {
     # top level
-    "updated", "sessions", "cues", "t", "label", "instructions_s", "thresholds", "days",
+    "updated", "sessions", "cues", "steps", "t", "label", "instructions_s", "thresholds", "days",
     *THRESHOLDS,
     # per session
-    "date", "kind", "offset_s", "alpha", "step_s", "share", "state", "change", *STATE_BANDS, "checks",
+    "date", "kind", "alpha", "share", "state", "phases", "change", *STATE_BANDS, "checks",
+    "course", *COURSE,
     # checks
     "reactivity", "pre", "post", "ok", "baseline", "alpha_centre_hz", "median_centre_hz",
     "timing", "drift_s", "blink_ratio",
@@ -422,6 +516,7 @@ def main() -> None:
         "sessions": len(sessions),
         "cues": [{"t": t, "label": label} for t, label in CUES],
         "instructions_s": INSTRUCTIONS_S,
+        "steps": timer_steps(),
         "thresholds": THRESHOLDS,
         "days": [public(s) for s in sessions],
         "effect": effect.checks(digests),

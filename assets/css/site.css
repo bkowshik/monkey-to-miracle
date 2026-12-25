@@ -233,7 +233,7 @@ a { color: inherit; }
 /* Journey charts. Chart colours sit beside the palette; dark mode has its own steps. */
 
 :root {
-  --day-pin: #d95a11;       /* the pinned or hovered day */
+  --day-pin: #d95a11;       /* the pinned day, and nothing else */
   /* The two kinds of day, from the Okabe-Ito palette, made to be told apart with colour blindness. They keep clear of
      green, amber and red (good, warning, bad), the pin's orange, and grey (eyes open, no sitting). */
   --kind-meditation: #0072b2; /* blue */
@@ -262,7 +262,8 @@ a { color: inherit; }
 /* Descriptions start at the text column and run right as far as the wide figures do, to stay short. */
 .prose .viz-line { width: calc(50% + min(30rem, 50vw - 1rem)); }
 
-.viz h2 { scroll-margin-top: 1rem; }
+/* Sections sit well apart: the gap before a heading is about three times any gap inside a section. */
+.viz h2 { margin-top: 6rem; scroll-margin-top: 2rem; }
 
 /* A wide figure grows past the text column, up to 60rem, and stays centred. */
 .viz-wide {
@@ -272,12 +273,13 @@ a { color: inherit; }
   transform: translateX(-50%);
 }
 
-.viz-figure { margin: 1.25rem 0 2rem; }
+.viz-figure { margin: 1.75rem 0 2rem; }
+.viz-figure + .viz-figure { margin-top: 3.5rem; }
 
 /* The research table fills its wide figure; on a phone each row becomes a card, so the verdict stays in view. */
-.prose .research table { display: table; margin: 0; }
-.prose .research th:nth-child(1) { width: 34%; }
-.prose .research th:nth-child(2) { width: 48%; }
+.prose .research table { display: table; margin: 0; font-size: 1rem; }
+.prose .research th:nth-child(1) { width: 38%; }
+.prose .research th:nth-child(2) { width: 42%; }
 
 /* With and without meditation: four narrower columns, the numbers side by side. */
 .prose .compare th:nth-child(1) { width: 24%; }
@@ -305,8 +307,8 @@ a { color: inherit; }
 .verdict-no::before { content: "\2715"; }
 .verdict-open { --tone: var(--status-warn); }
 .verdict-open::before { content: "?"; }
-.verdict-note { display: block; margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted-foreground); }
-.research .viz-legend { margin-bottom: 0.9rem; }
+.verdict-note { display: block; margin-top: 0.3rem; font-size: 0.9rem; color: var(--muted-foreground); }
+.research .viz-legend { margin-bottom: 0.9rem; padding-right: 0; }
 @media (max-width: 40rem) {
   .prose .research table, .prose .research tbody, .prose .research tr, .prose .research td { display: block; }
   .prose .research thead { display: none; }
@@ -321,13 +323,9 @@ a { color: inherit; }
   .prose .compare td:nth-child(4) { padding-top: 0.45rem; }
 }
 
-.viz-figure figcaption {
-  margin-top: 0.4rem;
-  font-family: var(--sans);
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: var(--muted-foreground);
-}
+/* Captions are sentences, so they read like the body text: its font and size, starting at its column. */
+.viz-figure figcaption { margin-top: 0.9rem; }
+.viz-wide figcaption { margin-left: max(0px, calc(50% - 18.625rem)); }
 
 .viz-chart { position: relative; width: 100%; font-family: var(--sans); }
 .viz-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -341,6 +339,8 @@ a { color: inherit; }
 
 .viz-chart .grid { stroke: var(--grid); stroke-width: 1; }
 .viz-chart .axis { stroke: var(--axis); stroke-width: 1; }
+/* Each minute of the meditation. Dashed, so it isn't taken for the solid line that follows the pointer. */
+.viz-chart .minute { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 4; }
 .viz-chart .band-label { font-size: 10.5px; letter-spacing: 0.02em; }
 /* The timeline strip above a chart: one piece per stretch of the sitting. */
 .viz-chart .tl-seg { fill: var(--muted-foreground); }
@@ -351,24 +351,34 @@ a { color: inherit; }
 .viz-chart .tl-leader { stroke: var(--muted-foreground); stroke-width: 1; opacity: 0.6; }
 .viz-chart .line { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.15s; }
 .viz-chart .line-thin { stroke-width: 1.25; opacity: 0.55; }
-/* One line per day, in its kind's colour. Hover marks a day in its own chart; a click pins it in every chart. */
-.viz-chart .line-day { stroke: var(--kind, var(--muted-foreground)); stroke-width: 1.25; opacity: var(--faint); transition: opacity 0.12s; }
+/* A single day is a light shade of its kind's colour, the same in every chart; the median is full strength. Hover
+   strengthens a day in its own chart; a click pins it in every chart, and only then is it orange. The pink is lifted
+   so that a light pink line shows as well as a light blue one. */
+.viz-chart .line-day, .viz-chart .mark { --shade: calc(var(--faint) * var(--lift, 1)); }
+.viz-chart .day-silent { --lift: 1.4; }
+@media (prefers-color-scheme: dark) { .viz-chart .day-silent { --lift: 1.2; } }
+.viz-chart .line-day { stroke: var(--kind, var(--muted-foreground)); stroke-width: 1.25; opacity: var(--shade); transition: opacity 0.12s; }
 .viz-chart .line-median { stroke-width: 2.25; pointer-events: none; }
 .viz-chart .line-solo { stroke-width: 2.25; opacity: 1; } /* the only day of its kind */
-.has-selection .viz-chart .line-day { opacity: calc(var(--faint) * 0.6); }
+.has-selection .viz-chart .line-day { opacity: calc(var(--shade) * 0.6); }
 .has-selection .viz-chart .line-solo { opacity: 0.7; }
-.viz-chart .line-day.is-hover { stroke: var(--day-pin); stroke-width: 1.5; opacity: 0.9; }
+.viz-chart .line-day.is-hover { stroke-width: 1.5; opacity: 0.75; } /* still lighter than the median */
 .viz-chart .line-day.is-selected { stroke: var(--day-pin); stroke-width: 2.25; opacity: 1; }
-.viz-chart .mark.is-hover { stroke: var(--muted-foreground); stroke-width: 1.5; }
+/* The dots follow the lines. */
+.viz-chart .mark, .viz-chart .mark-median { stroke: var(--background); stroke-width: 2; }
+.viz-chart .mark { fill-opacity: var(--shade); }
+.viz-chart .mark-median { pointer-events: none; }
+.has-selection .viz-chart .mark { fill-opacity: calc(var(--shade) * 0.6); }
+.viz-chart .mark.mark-solo { fill-opacity: 1; }
+.viz-chart .mark.is-hover { fill-opacity: 0.9; stroke: var(--muted-foreground); stroke-width: 1.5; }
 /* Orange like the pinned line; the shape still tells the kind of day. !important beats the dot's inline colour. */
-.viz-chart .mark.is-selected { fill: var(--day-pin) !important; stroke: var(--foreground); stroke-width: 2; }
+.viz-chart .mark.is-selected { fill: var(--day-pin) !important; fill-opacity: 1; stroke: var(--foreground); stroke-width: 2; }
 .viz-chart .panel-title { fill: var(--foreground); font-size: 12px; font-weight: 600; }
 .viz-chart .panel-stat { font-size: 11.5px; white-space: pre; }
 .viz-chart .panel-stat-value { fill: var(--foreground); font-weight: 600; }
 .viz-chart .faded { opacity: 0.18; }
-.viz-chart .crosshair { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 2 3; }
+.viz-chart .crosshair { stroke: var(--muted-foreground); stroke-width: 1; }
 .viz-chart .threshold { stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 4 4; }
-.viz-chart .mark { stroke: var(--background); stroke-width: 2; }
 .viz-chart .hit { fill: transparent; cursor: pointer; }
 .viz-chart .hit:focus { outline: none; }
 .viz-chart .hit:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
@@ -424,10 +434,13 @@ a { color: inherit; }
 .viz-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
+  justify-content: flex-end; /* top right on every chart, in line with the plot's edge */
+  gap: 0.35rem 1rem;
   margin: 0 0 0.6rem;
+  padding-right: 0.7rem;
   font-family: var(--sans);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
   color: var(--muted-foreground);
 }
 
@@ -441,7 +454,7 @@ a { color: inherit; }
 /* Calendar of sittings, one square per day. Its key sits beside it, or below where there is no room. */
 .calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; }
 .calendar .viz-chart { flex: 0 1 auto; width: auto; max-width: 100%; }
-.calendar figcaption { flex: 1 1 21rem; margin-top: 0; }
+.calendar figcaption { flex: 1 1 21rem; margin-top: 0; font-family: var(--sans); font-size: 0.9rem; line-height: 1.45; color: var(--muted-foreground); }
 #calendar-key { display: grid; grid-template-columns: auto auto; width: fit-content; row-gap: 0.3rem; margin: 0; }
 #calendar-key dt { padding-right: 1.25rem; color: var(--foreground); white-space: nowrap; }
 #calendar-key dd { margin: 0; }
@@ -469,11 +482,16 @@ a { color: inherit; }
 .viz-details { margin: 2rem 0; font-family: var(--sans); font-size: 0.95rem; }
 .viz-details summary { cursor: pointer; color: var(--ink-soft); }
 
-.prose .viz-sources { margin-top: 2.5rem; font-family: var(--sans); font-size: 0.85rem; color: var(--muted-foreground); }
+/* The method and caveats behind the charts, one short paragraph each, linked from the captions. */
+.prose .viz-notes p { scroll-margin-top: 1rem; }
+.prose .viz-notes strong { color: var(--foreground); }
+
+.prose .viz-sources { margin-top: 2.5rem; }
 .viz h3 { margin-top: 2.5rem; }
 
 @media (max-width: 40rem) {
   .prose { font-size: 1.0625rem; padding-top: 2.5rem; }
+  .viz h2 { margin-top: 4.5rem; }
   .prose h1 { font-size: 2.1rem; }
   .home .prose h1 { font-size: 2.8rem; margin-bottom: 1.5rem; }
   .home .prose h1 + p { margin-bottom: 2rem; }

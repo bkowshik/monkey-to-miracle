@@ -29,7 +29,8 @@
   const END = CUE["End of meditation"];
   const OPEN = CUE["Open your eyes"];
   const X_MAX = 840;
-  const STEP = days[0].alpha.step_s; // seconds per point of the alpha curve
+  // The steps every curve is drawn in, about 30 s each. A new stretch of the sitting always starts a new step.
+  const STEPS = data.steps.slice(0, -1).map((from, k) => ({ from, to: data.steps[k + 1], mid: (from + data.steps[k + 1]) / 2 }));
 
   // Each check: its numbers for the tooltip, and its rule for the calendar's key, with the limits from the data.
   const CHECKS = [
@@ -72,8 +73,7 @@
     .map((k) => ({ ...k, days: days.filter((d) => d.kind === k.key) }))
     .filter((k) => k.days.length);
   const KIND = Object.fromEntries(KINDS.map((k) => [k.key, k]));
-  const count = (k, n = k.days.length) => `${n} ${k.label}${n === 1 ? "" : "s"}`;
-  for (const d of days) d.title = `${d.long} · ${KIND[d.kind].label}`;
+  for (const d of days) d.title = `${d.long} · ${d.kind}`;
 
   // ---------- helpers ----------
 
@@ -239,6 +239,8 @@
   function showPin() {
     root.querySelectorAll(".is-selected").forEach((n) => n.classList.remove("is-selected"));
     root.classList.toggle("has-selection", pinned != null);
+    // A median dot can sit exactly on a day's dot. It goes over the days, and the pinned day goes over it.
+    root.querySelectorAll(".mark-median").forEach((n) => n.parentNode.appendChild(n));
     if (pinned) {
       root.querySelectorAll(`[data-day="${pinned}"]`).forEach((n) => {
         n.classList.add("is-selected");
@@ -247,6 +249,8 @@
     }
   }
 
+  // A day keeps its kind's colour, and turns orange only once it is pinned.
+  const dayColor = (d) => (d.date === pinned ? "var(--day-pin)" : KIND[d.kind].color);
 
   // Hover only marks the day inside the chart under the pointer.
   function hoverIn(svg, date) {
@@ -288,8 +292,9 @@
     const f = frame(box, 18 + 7 * (cell + gap), { t: 18, r: 0, b: 0, l: labelW });
     const tip = tooltip(box);
 
-    ["Mon", "", "Wed", "", "Fri", "", ""].forEach((name, r) => {
-      if (name) el("text", { x: 0, y: f.y1 + r * (cell + gap) + cell - 1 }, f.svg).textContent = name;
+    ["Mon", "", "Wed", "", "Fri", "", "Sun"].forEach((name, r) => {
+      // Right up against its row of squares, with its capitals centred on them.
+      if (name) el("text", { x: f.x0 - 5, y: f.y1 + r * (cell + gap) + cell / 2 + 4, "text-anchor": "end" }, f.svg).textContent = name;
     });
     let lastMonth = -1;
     let labelEnd = -Infinity; // where the last month name ends, so names never collide
@@ -355,6 +360,7 @@
   // The sitting, stretch by stretch. Only the seven minutes of meditation are highlighted;
   // the instructions before them are their own stretch.
   const MEDITATE = PLAY + data.instructions_s;
+  const SEVEN = (END - MEDITATE) / 60; // minutes
   const STRETCH = {
     open: { label: "eyes open", short: "open" },
     closed: { label: "eyes closed", short: "closed" },
@@ -418,34 +424,40 @@
     }
   }
 
-  // Every day is lined up on its eyes closing, so the blocks match the timer.
-  const shareAt = (d, t) => d.alpha.share[Math.floor((t + (d.offset_s || 0)) / STEP)] ?? null;
-
-  function minuteAxis(f, x, narrow) {
-    const label = "min";
-    for (const m of ticks(0, X_MAX / 60, narrow ? 5 : 8)) {
-      if (x(m * 60) > f.x1 - 24) continue;
-      el("text", { x: x(m * 60), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = `${m}`;
-    }
-    el("text", { x: f.x1, y: f.y0 + 18, "text-anchor": "end" }, f.svg).textContent = label;
+  // The meditation's own minutes, marked the same way in every chart over time: a dashed line at each,
+  // its number under it. px(m) is where minute m falls; rests are the names of the stretches around them.
+  const MINUTES = Array.from({ length: SEVEN + 1 }, (_, m) => m);
+  function minuteLines(f, px, top, bottom) {
+    for (const m of MINUTES) el("line", { class: "minute", x1: px(m), x2: px(m), y1: top, y2: bottom }, f.svg);
+  }
+  function minuteLabels(f, px, unit, rests = []) {
+    const label = (text, x, anchor) => (el("text", { x, y: f.y0 + 18, "text-anchor": anchor }, f.svg).textContent = text);
+    for (const m of MINUTES) label(`${m}`, px(m), "middle");
+    if (unit) label("min", px(SEVEN) + 6, "start");
+    for (const [name, x] of rests) label(name, x, "middle");
   }
 
+  // Where a step falls: a time within the meditation, or the stretch around it.
+  const stepName = (s) =>
+    s.to <= PLAY ? "before" : s.from >= END ? "after" : s.to <= MEDITATE ? "instructions" : `${mmss(s.from - MEDITATE)}–${mmss(s.to - MEDITATE)}`;
+
   // Lines get fainter as days add up, so 100 of them read as a cloud, not a tangle.
+  // Set once, so a single day has the same shade in every chart.
   const faint = (n) => (n > 60 ? 0.1 : n > 20 ? 0.18 : n > 5 ? 0.35 : 0.7);
+  root.style.setProperty("--faint", faint(days.length));
 
   // Each kind has a strong line: the median of its days, or the day itself while there is only one.
-  const strongLabel = (k) => (k.days.length > 1 ? `median of ${count(k)}` : `${count(k)}, ${k.days[0].label}`);
+  const strongLabel = (k) => (k.days.length > 1 ? `${k.key} median` : `${k.key}, ${k.days[0].label}`);
   const kindKey = () => KINDS.map((k) => ({ color: k.color, label: strongLabel(k) }));
 
   // Draws each kind's days and its strong line, and returns the strong values, one list per kind.
   // values(d) gives a day's numbers along the chart; path turns a list of numbers into a line.
   function kindLines(f, values, path) {
     const lines = el("g", {}, f.svg);
-    lines.style.setProperty("--faint", faint(days.length));
     const strong = KINDS.map((k) => {
       for (const d of k.days) {
         const solo = k.days.length === 1 ? " line-solo" : "";
-        el("path", { class: `line line-day${solo}`, d: path(values(d)), "data-day": d.date, "data-raise": "" }, lines).style.setProperty("--kind", k.color);
+        el("path", { class: `line line-day day-${k.key}${solo}`, d: path(values(d)), "data-day": d.date, "data-raise": "" }, lines).style.setProperty("--kind", k.color);
       }
       const lists = k.days.map(values);
       return { kind: k, med: lists[0].map((_, i) => median(lists.map((v) => v[i]))) };
@@ -481,7 +493,7 @@
       }
       hoverIn(f.svg, near && near.date);
       if (!near) return tip.hide();
-      const rows = [{ color: "var(--day-pin)", value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
+      const rows = [{ color: dayColor(near), value: opts.fmt(opts.value(near, k)), label: opts.where(k) }];
       for (const { kind, med } of opts.strong) {
         if (med[k] != null && near !== (kind.days.length === 1 && kind.days[0])) rows.push({ color: kind.color, value: opts.fmt(med[k]), label: strongLabel(kind) });
       }
@@ -506,18 +518,22 @@
     const box = document.getElementById("chart-alpha");
     const narrow = box.clientWidth < 520;
     const tlH = timelineH(box.clientWidth);
-    const f = frame(box, (narrow ? 224 : 294) + tlH, { t: tlH, r: 10, b: 30, l: 40 });
+    const head = 24; // the title, between the timeline and the plot as in the charts below
+    const f = frame(box, (narrow ? 224 : 294) + tlH + head, { t: tlH + head, r: 10, b: 30, l: 40 });
     const x = scale(0, X_MAX, f.x0, f.x1);
     const y = scale(0, 0.8, f.y0, f.y1);
 
     for (const b of TIMER_BLOCKS) {
       if (b.fill) el("rect", { x: x(b.from), y: f.y1, width: x(b.to) - x(b.from), height: f.y0 - f.y1 }, f.svg).style.fill = b.fill;
     }
-    timeline(f, TIMER_BLOCKS.map((b) => ({ kind: b.kind, x0: x(b.from), x1: x(b.to) })), f.y1 - 2);
+    timeline(f, TIMER_BLOCKS.map((b) => ({ kind: b.kind, x0: x(b.from), x1: x(b.to) })), f.y1 - head - 2);
+    el("text", { class: "panel-title", x: f.x0, y: f.y1 - 9 }, f.svg).textContent = "Alpha · share of the whole signal";
     gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
-    minuteAxis(f, x, narrow);
+    const px = (m) => x(MEDITATE + m * 60);
+    minuteLines(f, px, f.y1, f.y0);
+    minuteLabels(f, px, !narrow, [["before", x(PLAY / 2)], ["after", x((END + X_MAX) / 2)]]);
 
-    const grid = Array.from({ length: Math.floor(X_MAX / STEP) }, (_, k) => (k + 0.5) * STEP);
+    const grid = STEPS.map((s) => s.mid);
     const path = (vals) => {
       let p = "";
       let pen = false;
@@ -528,21 +544,21 @@
       });
       return p;
     };
-    const strong = kindLines(f, (d) => grid.map((t) => shareAt(d, t)), path);
+    const strong = kindLines(f, (d) => d.alpha.share, path);
 
     legend(document.getElementById("alpha-legend"), kindKey());
     lineHover(f, box, {
-      index: (px) => Math.max(0, Math.min(grid.length - 1, Math.floor(x.invert(px) / STEP))),
+      index: (px) => Math.max(0, STEPS.findLastIndex((s) => s.from <= x.invert(px))),
       x: (k) => x(grid[k]),
       y: (v) => y(Math.min(0.8, v)),
-      value: (d, k) => shareAt(d, grid[k]),
+      value: (d, k) => d.alpha.share[k],
       fmt: pct,
-      where: (k) => `${mmss(grid[k])} · ${blockAt(grid[k])}`,
+      where: (k) => [...new Set([stepName(STEPS[k]), blockAt(grid[k])])].join(" · "),
       strong,
     });
   }
 
-  // ---------- state of mind: before, each minute of the meditation, after ----------
+  // ---------- state of mind: the rest before, the meditation, the rest after ----------
 
   const STATE = [
     { key: "theta", title: "Theta · inward focus, or drowsiness" },
@@ -550,44 +566,61 @@
     { key: "beta", title: "Beta · alert, busy thinking" },
   ];
 
-  // One kind's median share of a rhythm before, during (each day's mean over its minutes) and after.
-  function phases(key, kind) {
-    const list = kind.days.filter((d) => d.state);
-    const mean = (v) => (v.length ? v.reduce((a, q) => a + q, 0) / v.length : null);
-    return [
-      median(list.map((d) => d.state[key][0])),
-      median(list.map((d) => mean(d.state[key].slice(1, -1).filter((q) => q != null)))),
-      median(list.map((d) => d.state[key][d.state[key].length - 1])),
-    ];
-  }
+  // One kind's median share of a rhythm before, during and after.
+  const phases = (key, kind) => [0, 1, 2].map((j) => median(kind.days.filter((d) => d.phases).map((d) => d.phases[key][j])));
 
   function stateChart() {
     const box = document.getElementById("chart-state");
     const list = days.filter((d) => d.state);
     if (!list.length) return;
     const blank = list[0].state.alpha.map(() => null); // a day whose eye edges were not found
-    const n = list[0].state.alpha.length; // before, the minutes, after
-    const minutes = n - 2;
-    // Along the x axis: the rest before, a gap for the instructions, the minutes, the rest after.
-    const slot = (k) => (k === 0 ? 0 : k === n - 1 ? n + 0.25 : k + 0.85);
-    const where = (k) => (k === 0 ? "before" : k === n - 1 ? "after" : `minute ${k}`);
+    // Along the x axis: the timer, from the eyes closing to their opening. The instructions have no points.
+    const steps = STEPS.filter((s) => s.from >= CLOSE && s.to <= OPEN && !(s.from >= PLAY && s.to <= MEDITATE));
+    const n = steps.length;
+    const where = (k) => stepName(steps[k]);
 
-    const narrow = box.clientWidth < 520;
+    const narrow = box.clientWidth < 640; // too narrow for a panel's title and its numbers on one line
     const panelH = narrow ? 100 : 124;
     const head = narrow ? 40 : 24; // each panel's title, with its summary beside it or under it
     const gapY = 12;
-    const top0 = timelineH(box.clientWidth) + 2;
+    const heading = narrow ? 0 : 14; // "before → during → after", over the numbers; in the legend where it's narrow
+    const top0 = timelineH(box.clientWidth) + 2 + heading;
     const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 28, { t: top0, r: 12, b: 28, l: 44 });
-    const x = scale(slot(0) - 0.55, slot(n - 1) + 0.55, f.x0, f.x1);
-    const restX1 = x(slot(0) + 0.55);
-    const medX0 = x(slot(1) - 0.5);
-    const medX1 = x(slot(minutes) + 0.5);
+    const x = scale(CLOSE, OPEN, f.x0, f.x1);
+    const at = (k) => x(steps[k].mid);
+    const px = (m) => x(MEDITATE + m * 60);
+
+    // Each kind's three numbers sit in columns as wide as their headings, so the arrows line up all the way down.
+    const NAMES = ["before", "during", "after"];
+    const ARROW = 20;
+    const widths = NAMES.map((name) => {
+      const t = el("text", { class: "panel-stat" }, f.svg);
+      t.textContent = name;
+      const w = t.getComputedTextLength() || textWidth(name);
+      t.remove();
+      return Math.max(w, 26);
+    });
+    const wide = widths.reduce((a, w) => a + w, 2 * ARROW);
+    const cols = KINDS.map((_, i) => {
+      const left = f.x1 - wide - (KINDS.length - 1 - i) * (wide + 36);
+      const at = widths.map((w, j) => left + widths.slice(0, j).reduce((a, v) => a + v + ARROW, 0) + w / 2);
+      return { left, at, arrows: [0, 1].map((j) => at[j] + widths[j] / 2 + ARROW / 2) };
+    });
+    const statRow = (col, y, texts, cls) => {
+      texts.forEach((v, j) => (el("text", { class: `panel-stat ${cls}`, x: col.at[j], y, "text-anchor": "middle" }, f.svg).textContent = v));
+      col.arrows.forEach((ax) => (el("text", { class: "panel-stat", x: ax, y, "text-anchor": "middle" }, f.svg).textContent = "→"));
+    };
+    if (!narrow) cols.forEach((col) => statRow(col, top0 + 1, NAMES, ""));
+
+    const restX1 = x(PLAY);
+    const medX0 = x(MEDITATE);
+    const medX1 = x(END);
     timeline(f, [
       { kind: "closed", x0: f.x0, x1: restX1 },
       { kind: "instructions", x0: restX1, x1: medX0 },
       { kind: "meditation", x0: medX0, x1: medX1 },
       { kind: "closed", x0: medX1, x1: f.x1 },
-    ], top0 - 4);
+    ], top0 - heading - 4);
 
     const panels = STATE.map((b, i) => {
       const top = top0 + i * (head + panelH + gapY) + head;
@@ -605,38 +638,43 @@
         el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(v), y2: y(v) }, f.svg);
         el("text", { x: f.x0 - 8, y: y(v) + 3.5, "text-anchor": "end" }, f.svg).textContent = pct(v);
       }
+      minuteLines(f, px, top, bottom);
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
       const path = (vals) => {
         let p = "";
         let pen = false;
         vals.forEach((v, k) => {
           if (v == null) return (pen = false);
-          p += `${pen ? "L" : "M"}${x(slot(k)).toFixed(1)},${y(v).toFixed(1)}`;
+          p += `${pen ? "L" : "M"}${at(k).toFixed(1)},${y(v).toFixed(1)}`;
           pen = true;
         });
         return p;
       };
       const strong = kindLines(f, (d) => (d.state ? d.state[b.key] : blank), path);
 
-      // The summary: each kind's median day before, during (the mean of its minutes) and after.
-      const stat = el("text", { class: "panel-stat", x: narrow ? f.x0 : f.x1, y: top - 9, "text-anchor": narrow ? "start" : "end" }, f.svg);
-      KINDS.forEach((kind, i) => {
-        el("tspan", {}, stat).textContent = i ? "     " : "";
-        el("tspan", {}, stat).textContent = kind.shape === "circle" ? "● " : "◆ ";
-        stat.lastChild.style.fill = kind.color;
-        phases(b.key, kind).forEach((v, j) => {
-          if (j) el("tspan", {}, stat).textContent = " → ";
-          el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
+      // The summary: each kind's median day before, during and after.
+      if (narrow) {
+        const stat = el("text", { class: "panel-stat", x: f.x0, y: top - 9 }, f.svg);
+        KINDS.forEach((kind, i) => {
+          el("tspan", {}, stat).textContent = i ? "     " : "";
+          el("tspan", {}, stat).textContent = kind.shape === "circle" ? "● " : "◆ ";
+          stat.lastChild.style.fill = kind.color;
+          phases(b.key, kind).forEach((v, j) => {
+            if (j) el("tspan", {}, stat).textContent = " → ";
+            el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
+          });
         });
-      });
+      } else {
+        KINDS.forEach((kind, i) => {
+          marker(f.svg, kind.shape, cols[i].left - 9, top - 13, 4, kind.color);
+          statRow(cols[i], top - 9, phases(b.key, kind).map(pct), "panel-stat-value");
+        });
+      }
       return { ...b, top, bottom, y, strong };
     });
 
-    for (let k = 0; k < n; k++) {
-      const label = k === 0 ? "before" : k === n - 1 ? "after" : `${k}`;
-      el("text", { x: x(slot(k)), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
-    }
-    legend(document.getElementById("state-legend"), [...kindKey(), { plain: true, label: "Numbers: before → during → after" }]);
+    minuteLabels(f, px, !narrow, [["before", x((CLOSE + PLAY) / 2)], ["after", x((END + OPEN) / 2)]]);
+    legend(document.getElementById("state-legend"), [...kindKey(), ...(narrow ? [{ plain: true, label: "Numbers: before → during → after" }] : [])]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
@@ -646,10 +684,10 @@
     const move = (e) => {
       const [px, py] = pointer(f, e);
       let k = 0;
-      for (let j = 1; j < n; j++) if (Math.abs(x(slot(j)) - px) < Math.abs(x(slot(k)) - px)) k = j;
+      for (let j = 1; j < n; j++) if (Math.abs(at(j) - px) < Math.abs(at(k) - px)) k = j;
       const panel = panels.find((p) => py <= p.bottom + gapY / 2) || panels[panels.length - 1];
-      cross.setAttribute("x1", x(slot(k)));
-      cross.setAttribute("x2", x(slot(k)));
+      cross.setAttribute("x1", at(k));
+      cross.setAttribute("x2", at(k));
       cross.setAttribute("visibility", "visible");
       near = null;
       let dist = 28;
@@ -664,7 +702,7 @@
       }
       hoverIn(f.svg, near && near.date);
       // Near a day's line: that day's three rhythms. Otherwise each kind's strong line, in the panel under the pointer.
-      if (near) tip.show(px, py, `${near.title} · ${where(k)}`, panels.map((p) => ({ color: "var(--day-pin)", value: pct(near.state[p.key][k]), label: p.key })));
+      if (near) tip.show(px, py, `${near.title} · ${where(k)}`, panels.map((p) => ({ color: dayColor(near), value: pct(near.state[p.key][k]), label: p.key })));
       else tip.show(px, py, `${panel.key[0].toUpperCase()}${panel.key.slice(1)} · ${where(k)}`, panel.strong.map(({ kind, med }) => ({ color: kind.color, value: pct(med[k]), label: strongLabel(kind) })));
     };
     hit.addEventListener("pointermove", move);
@@ -675,7 +713,10 @@
     });
     hit.addEventListener("click", (e) => {
       move(e);
-      if (near) pin(near.date);
+      if (near) {
+        pin(near.date);
+        move(e); // the tooltip's key follows the pin
+      }
     });
   }
 
@@ -715,9 +756,13 @@
           for (const d of k.days) {
             const v = d.change?.[b.key][j];
             if (v == null) continue;
-            marker(marks, k.shape, x(v), cy, 5, k.color, { class: "mark", "data-day": d.date, "data-raise": "" });
+            marker(marks, k.shape, x(v), cy, 5, k.color, { class: `mark day-${k.key}${k.days.length === 1 ? " mark-solo" : ""}`, "data-day": d.date, "data-raise": "" });
             dots.push({ d, v });
           }
+        }
+        for (const k of KINDS) {
+          const mid = median(k.days.map((d) => d.change?.[b.key][j]));
+          if (k.days.length > 1 && mid != null) marker(marks, k.shape, x(mid), cy, 6, k.color, { class: "mark-median" });
         }
         const hit = el("rect", { class: "hit", x: f.x0, y: cy - rowH / 2, width: f.x1 - f.x0, height: rowH }, f.svg);
         let near = null;
@@ -740,13 +785,115 @@
         });
       });
     });
-    legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: count(k) })));
+    legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: strongLabel(k) })));
+  }
+
+  // ---------- through the seven minutes: five metrics, all in the same 30 s steps ----------
+
+  // The number of steps is the length of each list; scripts/journey.py sets it (COURSE_PARTS).
+  const COURSE = [
+    { key: "gaps", name: "alpha's gaps", title: "Alpha gaps · time without the relaxed rhythm", fmt: pct },
+    { key: "muscle", name: "muscle", title: "Muscle · tension in the face, jaw or neck", fmt: times, log: true, average: 1 },
+    { key: "speed", name: "alpha's speed", title: "Alpha's speed · faster or slower", average: 0, fmt: (v) => (v == null ? "–" : `${signed(+v.toFixed(2))} Hz`) },
+    { key: "swings", name: "alpha's swings", title: "Alpha's swings · how much it waxes and wanes", average: 1, fmt: (v) => (v == null ? "–" : change(v - 1)) },
+    { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
+  ];
+
+  function courseChart() {
+    const box = document.getElementById("chart-course");
+    const list = days.filter((d) => d.course);
+    if (!list.length) return;
+    const narrow = box.clientWidth < 520;
+    const panelH = (i) => (narrow ? 92 : 112) * (i ? 1 : 1.7); // the gaps lead, so they get more room
+    const head = 26; // each panel's title
+    const gapY = 12;
+    const topOf = (i) => COURSE.slice(0, i).reduce((y, _, j) => y + head + panelH(j) + gapY, 0) + head;
+    const f = frame(box, topOf(COURSE.length) - head - gapY + 30, { t: 0, r: 12, b: 30, l: 52 });
+    const x = scale(0, SEVEN, f.x0, f.x1);
+
+    const panels = COURSE.map((m, i) => {
+      const top = topOf(i);
+      const bottom = top + panelH(i);
+      const n = list[0].course[m.key].length;
+      const at = (k) => ((k + 0.5) / n) * SEVEN; // the middle of step k
+      const to = m.log ? Math.log2 : (v) => v;
+      const all = list.flatMap((d) => d.course[m.key]).filter((v) => v != null).map(to);
+      const pad = (Math.max(...all) - Math.min(...all)) * 0.06;
+      const lo = m.key === "gaps" ? 0 : Math.min(...all) - pad;
+      const y = scale(lo, Math.max(...all) + pad, bottom - 2, top + 2);
+      el("text", { class: "panel-title", x: f.x0, y: top - 10 }, f.svg).textContent = m.title;
+      const marks = m.log ? [0.25, 0.5, 1, 2, 4, 8].filter((v) => to(v) >= y.invert(bottom) && to(v) <= y.invert(top)) : ticks(y.invert(bottom), y.invert(top), 4);
+      for (const v of marks) {
+        el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(to(v)), y2: y(to(v)) }, f.svg);
+        el("text", { x: f.x0 - 8, y: y(to(v)) + 3.5, "text-anchor": "end" }, f.svg).textContent = v === m.average ? "average" : m.fmt(v);
+      }
+      minuteLines(f, x, top, bottom);
+      el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
+      const path = (vals) => {
+        let p = "";
+        let pen = false;
+        vals.forEach((v, k) => {
+          if (v == null) return (pen = false);
+          p += `${pen ? "L" : "M"}${x(at(k)).toFixed(1)},${y(to(v)).toFixed(1)}`;
+          pen = true;
+        });
+        return p;
+      };
+      const strong = kindLines(f, (d) => (d.course ? d.course[m.key] : Array(n).fill(null)), path);
+      return { ...m, top, bottom, n, at, strong, y: (v) => y(to(v)) };
+    });
+
+    minuteLabels(f, x, !narrow);
+    legend(document.getElementById("course-legend"), kindKey());
+
+    // Hover: the day whose line is nearest the pointer, in the panel under it.
+    const cross = el("line", { class: "crosshair", y1: panels[0].top, y2: f.y0, visibility: "hidden" }, f.svg);
+    const tip = tooltip(box);
+    const hit = el("rect", { class: "hit", x: f.x0, y: 0, width: f.x1 - f.x0, height: f.y0 }, f.svg);
+    let near = null;
+    const move = (e) => {
+      const [px, py] = pointer(f, e);
+      const p = panels.find((q) => py <= q.bottom + gapY / 2) || panels[panels.length - 1];
+      const k = Math.max(0, Math.min(p.n - 1, Math.floor((x.invert(px) / SEVEN) * p.n)));
+      cross.setAttribute("x1", x(p.at(k)));
+      cross.setAttribute("x2", x(p.at(k)));
+      cross.setAttribute("visibility", "visible");
+      near = null;
+      let dist = 28;
+      for (const d of list) {
+        const v = d.course[p.key][k];
+        if (v == null) continue;
+        const gap = Math.abs(p.y(v) - py);
+        if (gap < dist) {
+          dist = gap;
+          near = d;
+        }
+      }
+      hoverIn(f.svg, near && near.date);
+      const span = `${mmss((k / p.n) * SEVEN * 60)}–${mmss(((k + 1) / p.n) * SEVEN * 60)}`;
+      const rows = p.strong.filter(({ kind, med }) => med[k] != null && !(near && kind.days.length === 1 && kind.days[0] === near)).map(({ kind, med }) => ({ color: kind.color, value: p.fmt(med[k]), label: strongLabel(kind) }));
+      if (near) rows.unshift({ color: dayColor(near), value: p.fmt(near.course[p.key][k]), label: `${p.name}, ${span}` });
+      tip.show(px, py, near ? near.title : `${sentence(p.name)}, ${span}`, rows);
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerleave", () => {
+      cross.setAttribute("visibility", "hidden");
+      hoverIn(f.svg, null);
+      tip.hide();
+    });
+    hit.addEventListener("click", (e) => {
+      move(e);
+      if (near) {
+        pin(near.date);
+        move(e); // the tooltip's key follows the pin
+      }
+    });
   }
 
   // ---------- what each chart shows so far, in a sentence ----------
 
-  const across = days.length > 1 ? `Across ${days.length} days` : `On ${last.label}`;
-  const onDays = (k) => (k.days.length > 1 ? `on the median of ${count(k)}` : `on the ${k.label}`); // the numbers are medians: not every day moves that way
+  const typical = days.length > 1 ? "On the median day" : `On ${last.label}`;
+  const onDays = (k) => `on the ${k.days.length > 1 ? "median " : ""}${k.label}`; // the numbers are medians: not every day moves that way
   const sentence = (t) => t[0].toUpperCase() + t.slice(1);
 
   function habitInsight() {
@@ -768,18 +915,33 @@
     return `${withKinds}. ${good}.`;
   }
 
+  // The sentence uses the chart's own numbers, alpha's share of the signal. The verdict comes from
+  // check 1, which compares alpha's own strength; strengthInsight gives those numbers in the notes.
+  const strength = (when) => median(days.map((d) => d.checks.reactivity[when]));
   function sensorInsight() {
     const jumps = days.map((d) => d.checks.reactivity);
-    const pre = median(jumps.map((j) => j.pre));
-    const post = median(jumps.map((j) => j.post));
+    const pre = strength("pre");
+    const post = strength("post");
     if (pre == null || post == null) return "";
-    const fact = `${across}, closing them made it ${times(pre)} stronger at the start of the sitting and ${times(post)} at the end`;
+    // The median day's share in one stretch of the timer, from the points drawn in it.
+    const share = (from, to) => {
+      const inside = (_, k) => STEPS[k].from >= from && STEPS[k].to <= to;
+      return pct(median(days.map((d) => median(d.alpha.share.filter(inside)))));
+    };
+    const fact = `${typical}, closing them took it from ${share(0, CLOSE)} of the signal to ${share(CLOSE, PLAY)}, and opening them at the end dropped it from ${share(END, OPEN)} to ${share(OPEN, X_MAX)}`;
     const weakPre = (v) => v == null || v < T.reactivity_min;
     const weakPost = (v) => v == null || v < T.reactivity_post_min;
     if (weakPre(pre) || weakPost(post)) return `${fact}. That is too weak to trust the rhythms below yet.`;
     const both = jumps.filter((j) => weakPre(j.pre) && weakPost(j.post)).length; // days that fell short before and after
     if (both) return `${fact}. ${both} ${both === 1 ? "day" : "days"} fell short both times.`;
     return `${fact}, so the sensor is hearing the brain.`;
+  }
+
+  function strengthInsight() {
+    const pre = strength("pre");
+    const post = strength("post");
+    if (pre == null || post == null) return "";
+    return `Alpha itself gets stronger, by a median of ${times(pre)} at the start and ${times(post)} at the end, which is what "Alpha reacts" checks in the calendar.`;
   }
 
   // "falls from 70% to 59%", before to after; the chart itself gives the number during meditation.
@@ -821,6 +983,45 @@
       ? ` ${sentence(onDays(KIND.silent))}, ${first.name}'s ${movement(phases(first.name, KIND.silent))} and ${second.name}'s ${movement(phases(second.name, KIND.silent))}.`
       : "";
     return `${where}, ${first.name}'s share ${movement(first.v)} and ${second.name}'s ${movement(second.v)}.${silent}${stateContext(kind)}`;
+  }
+
+  // The latest sitting's alpha gaps, first minute to seventh, beside each kind's median day.
+  function latestInsight() {
+    const latest = days.filter((d) => d.course).pop();
+    if (!latest) return "";
+    const minute = (d, k) => {
+      const v = d.course.gaps;
+      const part = v.slice((k * v.length) / SEVEN, ((k + 1) * v.length) / SEVEN).filter((q) => q != null);
+      return part.length ? part.reduce((a, q) => a + q, 0) / part.length : null;
+    };
+    const ends = (list) => [0, SEVEN - 1].map((k) => median(list.map((d) => minute(d, k))));
+    const [first, end] = ends([latest]);
+    if (first == null || end == null) return "";
+    const kinds = KINDS.map((k) => [k, k.days.filter((d) => d.course)]).filter(([, list]) => list.length > 1);
+    const usual = kinds.map(([k, list]) => `${pct(ends(list)[0])} to ${pct(ends(list)[1])} on the median ${k.label}`).join(" and ");
+    return `On ${latest.label}, my latest sitting, alpha was missing ${pct(first)} of the time in the first minute and ${pct(end)} in the seventh.${usual ? ` It goes from ${usual}.` : ""}`;
+  }
+
+  // Which metrics climb or fall through the seven minutes on nearly every day. A day's direction is
+  // the slope of a straight line through its steps, so one odd step can't set it.
+  const NEARLY_ALL = 0.85;
+  function courseInsight() {
+    const list = days.filter((d) => d.course);
+    if (list.length < 4) return "";
+    const slope = (v) => v.reduce((a, q, k) => a + (q == null ? 0 : q * (k - (v.length - 1) / 2)), 0);
+    const lean = COURSE.map((m) => {
+      const up = list.filter((d) => slope(d.course[m.key]) > 0);
+      const rises = up.length * 2 > list.length;
+      const most = Math.max(up.length, list.length - up.length);
+      const silent = list.filter((d) => d.kind === "silent");
+      return { m, most, rises, steady: most >= NEARLY_ALL * list.length, silentToo: silent.length > 0 && silent.every((d) => up.includes(d) === rises) };
+    });
+    const same = lean.filter((q) => q.steady);
+    if (!same.length) return "None of the five climbs or falls the same way on nearly every day.";
+    const said = same.map(({ m, most, rises }) => `${m.name} ${rises ? "climbs" : "falls"} on ${most} of ${list.length} days`).join(" and ");
+    const rest = COURSE.length - same.length;
+    const silent = same.every((q) => q.silentToo) ? ", every silent day included" : "";
+    return `${sentence(said)}${silent}.${rest ? ` The other ${rest === 1 ? "one rises" : `${["", "", "two", "three", "four"][rest]} rise`} on some days and ${rest === 1 ? "falls" : "fall"} on others.` : ""}`;
   }
 
   // Does alpha fall without the meditation too? The rule was set before the first silent day:
@@ -926,7 +1127,7 @@
 
   effectTable();
 
-  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-effect": effectInsight })) {
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-strength": strengthInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-effect": effectInsight })) {
     const node = document.getElementById(id);
     if (node) node.textContent = say();
   }
@@ -937,6 +1138,7 @@
     "chart-calendar": calendarChart,
     "chart-state": stateChart,
     "chart-compare": compareChart,
+    "chart-course": courseChart,
     "chart-alpha": alphaChart,
   };
   // Labels are placed by their measured width, so draw again once the web fonts are in.
