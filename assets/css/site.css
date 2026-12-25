@@ -262,7 +262,8 @@ a { color: inherit; }
 /* Descriptions start at the text column and run right as far as the wide figures do, to stay short. */
 .prose .viz-line { width: calc(50% + min(30rem, 50vw - 1rem)); }
 
-.viz h2 { scroll-margin-top: 1rem; }
+/* Sections sit well apart: the gap before a heading is about three times any gap inside a section. */
+.viz h2 { margin-top: 6rem; scroll-margin-top: 2rem; }
 
 /* A wide figure grows past the text column, up to 60rem, and stays centred. */
 .viz-wide {
@@ -272,12 +273,13 @@ a { color: inherit; }
   transform: translateX(-50%);
 }
 
-.viz-figure { margin: 1.25rem 0 2rem; }
+.viz-figure { margin: 1.75rem 0 2rem; }
+.viz-figure + .viz-figure { margin-top: 3.5rem; }
 
 /* The research table fills its wide figure; on a phone each row becomes a card, so the verdict stays in view. */
 .prose .research table { display: table; margin: 0; font-size: 1rem; }
-.prose .research th:nth-child(1) { width: 34%; }
-.prose .research th:nth-child(2) { width: 48%; }
+.prose .research th:nth-child(1) { width: 38%; }
+.prose .research th:nth-child(2) { width: 42%; }
 
 /* With and without meditation: four narrower columns, the numbers side by side. */
 .prose .compare th:nth-child(1) { width: 24%; }
@@ -489,6 +491,7 @@ a { color: inherit; }
 
 @media (max-width: 40rem) {
   .prose { font-size: 1.0625rem; padding-top: 2.5rem; }
+  .viz h2 { margin-top: 4.5rem; }
   .prose h1 { font-size: 2.1rem; }
   .home .prose h1 { font-size: 2.8rem; margin-bottom: 1.5rem; }
   .home .prose h1 + p { margin-bottom: 2rem; }
