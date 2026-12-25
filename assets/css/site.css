@@ -245,6 +245,7 @@ a { color: inherit; }
   --axis: #c9c5b8;
   --band-open: color-mix(in srgb, var(--muted-foreground) 13%, transparent);
   --band-meditation: color-mix(in srgb, var(--kind-meditation) 7%, transparent);
+  --band-instructions: color-mix(in srgb, var(--kind-meditation) 3%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
