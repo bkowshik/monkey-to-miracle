@@ -29,7 +29,8 @@
   const END = CUE["End of meditation"];
   const OPEN = CUE["Open your eyes"];
   const X_MAX = 840;
-  const STEP = days[0].alpha.step_s; // seconds per point of the alpha curve
+  // The steps every curve is drawn in, about 30 s each. A new stretch of the sitting always starts a new step.
+  const STEPS = data.steps.slice(0, -1).map((from, k) => ({ from, to: data.steps[k + 1], mid: (from + data.steps[k + 1]) / 2 }));
 
   // Each check: its numbers for the tooltip, and its rule for the calendar's key, with the limits from the data.
   const CHECKS = [
@@ -422,9 +423,6 @@
     }
   }
 
-  // Every day is lined up on its eyes closing, so the blocks match the timer.
-  const shareAt = (d, t) => d.alpha.share[Math.floor((t + (d.offset_s || 0)) / STEP)] ?? null;
-
   function minuteAxis(f, x, narrow) {
     const label = "min";
     for (const m of ticks(0, X_MAX / 60, narrow ? 5 : 8)) {
@@ -524,7 +522,7 @@
     gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
     minuteAxis(f, x, narrow);
 
-    const grid = Array.from({ length: Math.floor(X_MAX / STEP) }, (_, k) => (k + 0.5) * STEP);
+    const grid = STEPS.map((s) => s.mid);
     const path = (vals) => {
       let p = "";
       let pen = false;
@@ -535,21 +533,21 @@
       });
       return p;
     };
-    const strong = kindLines(f, (d) => grid.map((t) => shareAt(d, t)), path);
+    const strong = kindLines(f, (d) => d.alpha.share, path);
 
     legend(document.getElementById("alpha-legend"), kindKey());
     lineHover(f, box, {
-      index: (px) => Math.max(0, Math.min(grid.length - 1, Math.floor(x.invert(px) / STEP))),
+      index: (px) => Math.max(0, STEPS.findLastIndex((s) => s.from <= x.invert(px))),
       x: (k) => x(grid[k]),
       y: (v) => y(Math.min(0.8, v)),
-      value: (d, k) => shareAt(d, grid[k]),
+      value: (d, k) => d.alpha.share[k],
       fmt: pct,
-      where: (k) => `${mmss(grid[k])} · ${blockAt(grid[k])}`,
+      where: (k) => `${mmss(STEPS[k].from)}–${mmss(STEPS[k].to)} · ${blockAt(grid[k])}`,
       strong,
     });
   }
 
-  // ---------- state of mind: before, each minute of the meditation, after ----------
+  // ---------- state of mind: the rest before, the meditation, the rest after ----------
 
   const STATE = [
     { key: "theta", title: "Theta · inward focus, or drowsiness" },
@@ -557,27 +555,21 @@
     { key: "beta", title: "Beta · alert, busy thinking" },
   ];
 
-  // One kind's median share of a rhythm before, during (each day's mean over its minutes) and after.
-  function phases(key, kind) {
-    const list = kind.days.filter((d) => d.state);
-    const mean = (v) => (v.length ? v.reduce((a, q) => a + q, 0) / v.length : null);
-    return [
-      median(list.map((d) => d.state[key][0])),
-      median(list.map((d) => mean(d.state[key].slice(1, -1).filter((q) => q != null)))),
-      median(list.map((d) => d.state[key][d.state[key].length - 1])),
-    ];
-  }
+  // One kind's median share of a rhythm before, during and after.
+  const phases = (key, kind) => [0, 1, 2].map((j) => median(kind.days.filter((d) => d.phases).map((d) => d.phases[key][j])));
 
   function stateChart() {
     const box = document.getElementById("chart-state");
     const list = days.filter((d) => d.state);
     if (!list.length) return;
     const blank = list[0].state.alpha.map(() => null); // a day whose eye edges were not found
-    const n = list[0].state.alpha.length; // before, the minutes, after
-    const minutes = n - 2;
-    // Along the x axis: the rest before, a gap for the instructions, the minutes, the rest after.
-    const slot = (k) => (k === 0 ? 0 : k === n - 1 ? n + 0.25 : k + 0.85);
-    const where = (k) => (k === 0 ? "before" : k === n - 1 ? "after" : `minute ${k}`);
+    // Along the x axis: the timer, from the eyes closing to their opening. The instructions have no points.
+    const steps = STEPS.filter((s) => s.from >= CLOSE && s.to <= OPEN && !(s.from >= PLAY && s.to <= MEDITATE));
+    const n = steps.length;
+    const where = (k) => {
+      const s = steps[k];
+      return s.to <= PLAY ? "before" : s.from >= END ? "after" : `${mmss(s.from - MEDITATE)}–${mmss(s.to - MEDITATE)}`;
+    };
 
     const narrow = box.clientWidth < 640; // too narrow for a panel's title and its numbers on one line
     const panelH = narrow ? 100 : 124;
@@ -586,7 +578,8 @@
     const heading = narrow ? 0 : 14; // "before → during → after", over the numbers; in the legend where it's narrow
     const top0 = timelineH(box.clientWidth) + 2 + heading;
     const f = frame(box, top0 + STATE.length * (head + panelH) + (STATE.length - 1) * gapY + 28, { t: top0, r: 12, b: 28, l: 44 });
-    const x = scale(slot(0) - 0.55, slot(n - 1) + 0.55, f.x0, f.x1);
+    const x = scale(CLOSE, OPEN, f.x0, f.x1);
+    const at = (k) => x(steps[k].mid);
 
     // Each kind's three numbers sit in columns as wide as their headings, so the arrows line up all the way down.
     const NAMES = ["before", "during", "after"];
@@ -610,9 +603,9 @@
     };
     if (!narrow) cols.forEach((col) => statRow(col, top0 + 1, NAMES, ""));
 
-    const restX1 = x(slot(0) + 0.55);
-    const medX0 = x(slot(1) - 0.5);
-    const medX1 = x(slot(minutes) + 0.5);
+    const restX1 = x(PLAY);
+    const medX0 = x(MEDITATE);
+    const medX1 = x(END);
     timeline(f, [
       { kind: "closed", x0: f.x0, x1: restX1 },
       { kind: "instructions", x0: restX1, x1: medX0 },
@@ -642,14 +635,14 @@
         let pen = false;
         vals.forEach((v, k) => {
           if (v == null) return (pen = false);
-          p += `${pen ? "L" : "M"}${x(slot(k)).toFixed(1)},${y(v).toFixed(1)}`;
+          p += `${pen ? "L" : "M"}${at(k).toFixed(1)},${y(v).toFixed(1)}`;
           pen = true;
         });
         return p;
       };
       const strong = kindLines(f, (d) => (d.state ? d.state[b.key] : blank), path);
 
-      // The summary: each kind's median day before, during (the mean of its minutes) and after.
+      // The summary: each kind's median day before, during and after.
       if (narrow) {
         const stat = el("text", { class: "panel-stat", x: f.x0, y: top - 9 }, f.svg);
         KINDS.forEach((kind, i) => {
@@ -670,10 +663,10 @@
       return { ...b, top, bottom, y, strong };
     });
 
-    for (let k = 0; k < n; k++) {
-      const label = k === 0 ? "before" : k === n - 1 ? "after" : `${k}`;
-      el("text", { x: x(slot(k)), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
-    }
+    // The meditation's own minutes, as in the charts through the seven minutes.
+    const axis = [["before", (CLOSE + PLAY) / 2], ["after", (END + OPEN) / 2]];
+    for (let m = 0; MEDITATE + m * 60 <= END; m++) axis.push([m * 60 === END - MEDITATE && !narrow ? `${m} min` : `${m}`, MEDITATE + m * 60]);
+    for (const [label, t] of axis) el("text", { x: x(t), y: f.y0 + 17, "text-anchor": "middle" }, f.svg).textContent = label;
     legend(document.getElementById("state-legend"), [...kindKey(), ...(narrow ? [{ plain: true, label: "Numbers: before → during → after" }] : [])]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
@@ -684,10 +677,10 @@
     const move = (e) => {
       const [px, py] = pointer(f, e);
       let k = 0;
-      for (let j = 1; j < n; j++) if (Math.abs(x(slot(j)) - px) < Math.abs(x(slot(k)) - px)) k = j;
+      for (let j = 1; j < n; j++) if (Math.abs(at(j) - px) < Math.abs(at(k) - px)) k = j;
       const panel = panels.find((p) => py <= p.bottom + gapY / 2) || panels[panels.length - 1];
-      cross.setAttribute("x1", x(slot(k)));
-      cross.setAttribute("x2", x(slot(k)));
+      cross.setAttribute("x1", at(k));
+      cross.setAttribute("x2", at(k));
       cross.setAttribute("visibility", "visible");
       near = null;
       let dist = 28;
@@ -927,8 +920,8 @@
     if (pre == null || post == null) return "";
     // The median day's share in one stretch of the timer, from the points drawn in it.
     const share = (from, to) => {
-      const at = Array.from({ length: Math.floor((to - from) / STEP) }, (_, k) => from + (k + 0.5) * STEP);
-      return pct(median(days.map((d) => median(at.map((t) => shareAt(d, t))))));
+      const inside = (_, k) => STEPS[k].from >= from && STEPS[k].to <= to;
+      return pct(median(days.map((d) => median(d.alpha.share.filter(inside)))));
     };
     const fact = `${typical}, closing them took it from ${share(0, CLOSE)} of the signal to ${share(CLOSE, PLAY)}, and opening them at the end dropped it from ${share(END, OPEN)} to ${share(OPEN, X_MAX)}`;
     const weakPre = (v) => v == null || v < T.reactivity_min;
