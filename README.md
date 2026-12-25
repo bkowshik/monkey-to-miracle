@@ -6,19 +6,20 @@ I meditated long before I worked with EEG, and felt what it did for me before I 
 
 **Monkey to Miracle** is the direction a sitting is meant to take. *Monkey mind* is an old name for the restless mind, the one that swings from thought to thought like a monkey between branches. [Miracle of Mind](https://isha.sadhguru.org/global/en/miracle-of-mind), the app I meditate with, has a phrase for the practice: *from monkey mind to miracle mind*. The same mind, once it stops running on its own, is the miracle.
 
+## Objective
+
+**What do seven minutes of meditation do to me, measured in my EEG?**
+
+The answer is what differs between the first minute of the meditation and the seventh: what appears, disappears, grows or shrinks. I credit a difference to the meditation only if it stands apart from silent days, when I sit through the same seven minutes with the app muted and no practice. The gap also has to be one that luck alone would give at most 1 time in 200, counting every measure I looked at. If nothing passes, the answer is that this EEG can't show a difference.
+
+The rest before and after, eyes open and closed, is only context for this comparison.
+
 ## What this is
 
 - **A practice.** The seven-minute guided meditation in [Miracle of Mind](https://isha.sadhguru.org/global/en/miracle-of-mind), the free app from Sadhguru and Isha Foundation.
 - **A small dataset.** Each session is recorded on a [Neuro PlayGround (NPG) Lite](https://docs.upsidedownlabs.tech/hardware/bioamp/neuro-play-ground-lite/index.html), a three-channel wireless board from [Upside Down Labs](https://upsidedownlabs.tech/).
 - **A timer.** [One web page](timer/) that speaks each cue of a session, so I can keep my eyes closed.
-- **An analysis.** The code that reads the recordings, and [whatever I find](journey/), session by session.
-
-## Why
-
-- To meditate regularly.
-- To build my own dataset, session by session, and learn what it can and cannot show.
-- To write it up on [my blog](https://bkowshik.in/), as a small, fun project that anyone curious could start.
-- To nudge someone into meditating. Any practice, any app. Mental health is worth a few minutes a day.
+- **An analysis.** The code that reads the recordings, and [what they show so far](journey/), session by session.
 
 ---
 
