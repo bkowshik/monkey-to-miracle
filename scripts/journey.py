@@ -49,10 +49,15 @@ Per session it keeps:
 Over all sessions it keeps the verdicts of scripts/effect.py: whether the EEG differs
 between meditation days and silent days, by rules that stay the same as days are added.
 
-The edge and block rules follow notebooks/02_compare_sessions.ipynb, except that
-eyes closing and the final eyes opening are searched for from their cues on: the
+The eye edges come from the recording, not the clock: alpha's share stays above
+ALPHA_EYES_CLOSED for 10 s when the eyes close, and below it for 5 s when they open.
+Eyes closing and the final eyes opening are searched for from their cues on: the
 timer starts after the recording, so neither can come sooner. Where a detected
 eye edge is plainly wrong, MANUAL_EDGES sets it by hand for that day.
+
+The eyes open briefly to tap play, and the tap itself is not recorded. So the
+meditation is cut to hold whenever it came: from when the instructions are surely
+over to before the audio could have stopped.
 """
 
 import argparse
