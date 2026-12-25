@@ -292,7 +292,7 @@
     const f = frame(box, 18 + 7 * (cell + gap), { t: 18, r: 0, b: 0, l: labelW });
     const tip = tooltip(box);
 
-    ["Mon", "", "Wed", "", "Fri", "", ""].forEach((name, r) => {
+    ["Mon", "", "Wed", "", "Fri", "", "Sun"].forEach((name, r) => {
       if (name) el("text", { x: 0, y: f.y1 + r * (cell + gap) + cell - 1 }, f.svg).textContent = name;
     });
     let lastMonth = -1;
