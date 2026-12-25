@@ -744,9 +744,9 @@
     legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: count(k) })));
   }
 
-  // ---------- through the seven minutes: five metrics, each in windows as short as it allows ----------
+  // ---------- through the seven minutes: five metrics, all in the same 30 s steps ----------
 
-  // The number of windows is the length of each list; scripts/journey.py sets it (COURSE).
+  // The number of steps is the length of each list; scripts/journey.py sets it (COURSE_PARTS).
   const COURSE = [
     { key: "gaps", name: "alpha's gaps", title: "Alpha gaps · time without the relaxed rhythm", fmt: pct },
     { key: "muscle", name: "muscle", title: "Muscle · tension in the face, jaw or neck", fmt: times, log: true, average: 1 },
@@ -755,10 +755,6 @@
     { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
   ];
   const SEVEN = (END - MEDITATE) / 60; // minutes
-  const windowOf = (n) => {
-    const s = Math.round((SEVEN * 60) / n);
-    return s < 60 ? `every ${s} s` : "every minute";
-  };
 
   // The latest sitting stands out in this chart until another day is pinned.
   const latest = days.filter((d) => d.course).pop();
@@ -774,7 +770,7 @@
     if (!list.length) return;
     const narrow = box.clientWidth < 520;
     const panelH = (i) => (narrow ? 92 : 112) * (i ? 1 : 1.7); // the gaps lead, so they get more room
-    const head = narrow ? 40 : 26; // each panel's title, with its window beside it or under it
+    const head = 26; // each panel's title
     const gapY = 12;
     const topOf = (i) => COURSE.slice(0, i).reduce((y, _, j) => y + head + panelH(j) + gapY, 0) + head;
     const f = frame(box, topOf(COURSE.length) - head - gapY + 30, { t: 0, r: 12, b: 30, l: 52 });
@@ -784,14 +780,13 @@
       const top = topOf(i);
       const bottom = top + panelH(i);
       const n = list[0].course[m.key].length;
-      const at = (k) => ((k + 0.5) / n) * SEVEN; // the middle of window k
+      const at = (k) => ((k + 0.5) / n) * SEVEN; // the middle of step k
       const to = m.log ? Math.log2 : (v) => v;
       const all = list.flatMap((d) => d.course[m.key]).filter((v) => v != null).map(to);
       const pad = (Math.max(...all) - Math.min(...all)) * 0.06;
       const lo = m.key === "gaps" ? 0 : Math.min(...all) - pad;
       const y = scale(lo, Math.max(...all) + pad, bottom - 2, top + 2);
-      el("text", { class: "panel-title", x: f.x0, y: top - (narrow ? 25 : 10) }, f.svg).textContent = m.title;
-      el("text", { class: "panel-stat", x: narrow ? f.x0 : f.x1, y: top - 10, "text-anchor": narrow ? "start" : "end" }, f.svg).textContent = windowOf(n);
+      el("text", { class: "panel-title", x: f.x0, y: top - 10 }, f.svg).textContent = m.title;
       const marks = m.log ? [0.25, 0.5, 1, 2, 4, 8].filter((v) => to(v) >= y.invert(bottom) && to(v) <= y.invert(top)) : ticks(y.invert(bottom), y.invert(top), 4);
       for (const v of marks) {
         el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(to(v)), y2: y(to(v)) }, f.svg);
@@ -959,7 +954,7 @@
   }
 
   // Which metrics climb or fall through the seven minutes on nearly every day. A day's direction is
-  // the slope of a straight line through its windows, so one odd window can't set it.
+  // the slope of a straight line through its steps, so one odd step can't set it.
   const NEARLY_ALL = 0.85;
   function courseInsight() {
     const list = days.filter((d) => d.course);

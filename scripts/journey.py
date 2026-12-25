@@ -12,11 +12,11 @@ adding a recording and commit _data/journey.json.
 Each recording is summarised once and cached in data/processed/journey-cache/
 (local, like the raw data), so a daily run only reads the new recording. The
 cache is redone when the recording or either script changes; --rebuild redoes all.
-About 1.4 KB of summary per session: 100 sessions add about 140 KB to the page.
+About 1.2 KB of summary per session: 100 sessions add about 120 KB to the page.
 
 The summary is public, so it holds only coarse, relative numbers: shares of
 power, frequencies, ratios, times and counts. Nothing in it is in the
-recording's own units (ADC counts), and no curve is finer than about 10 s. Only what
+recording's own units (ADC counts), and no curve is finer than 15 s. Only what
 the page draws is written: public() picks those fields from each summary.
 check_public() refuses to write a field outside that list.
 
@@ -36,7 +36,7 @@ Per session it keeps:
 - alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
   median of each 15 s, to the nearest percent;
 - the course of the seven minutes: five metrics from the first second of the meditation to
-  the last, each in windows as short as it allows (COURSE), against the day's own average;
+  the last, in steps of 30 s (COURSE), against the day's own average;
 - how far its eyes closing was from the timer's cue, to line the days up;
 - three checks that the recording can be trusted:
   1. alpha reacts to the eyes: eyes-closed over eyes-open alpha power, before
@@ -114,16 +114,14 @@ STATE_BANDS = ("theta", "alpha", "beta")
 STATE_RANGE = (4, 30)
 MEDITATION_PARTS = 7  # the meditation is cut into this many equal parts, about a minute each
 
-# The course of the seven minutes: how many equal parts each metric is cut into. Shorter parts show
-# more, until they show only noise. To choose, each part was split into two halves that share no data,
-# and the halves' curves compared, on the first nine days (1 is perfect agreement):
-#   gaps        10 s 0.70   15 s 0.78
-#   muscle      10 s 0.71   15 s 0.79
-#   speed       10 s 0.48   30 s 0.63   60 s 0.59
-#   swings      10 s 0.23   30 s 0.57   60 s 0.77
-#   complexity  10 s 0.40   30 s 0.65   60 s 0.67
-# Theta reaches only 0.50 even at 60 s, so it is left out. Beta is left out because muscle swamps it.
-COURSE = {"gaps": 42, "muscle": 28, "speed": 14, "swings": 7, "complexity": 7}
+# The course of the seven minutes: five metrics, all cut into the same 14 parts of 30 s, so the charts
+# can be read against each other. How far to trust each one: every part was split into two halves that
+# share no data, and the halves' curves compared, on the first nine days (1 is perfect agreement):
+#   gaps 0.85   muscle 0.87   speed 0.63   swings 0.57   complexity 0.65
+# At 60 s only swings gains much (0.77). Theta reaches 0.32, and 0.50 at 60 s, so it is left out. Beta
+# is left out because muscle swamps it.
+COURSE = ("gaps", "muscle", "speed", "swings", "complexity")
+COURSE_PARTS = 14
 GAP_LEVEL = 0.5  # alpha is in a gap below this many times its median height in the rest before
 MUSCLE_BAND = (30, 45)
 
@@ -219,17 +217,17 @@ def course(x, blocks) -> dict | None:
         return None
     rows, pieces = np.array(rows), np.array(pieces)
 
-    def per_part(table, step, metric, number):
-        part = (stop - start) / COURSE[metric]
+    def per_part(table, step, number):
+        part = (stop - start) / COURSE_PARTS
         which = ((table[:, 0] - start) / part).astype(int)
         enough = part / step / 2  # at least half of the part is clean
-        return np.array([number(table[which == k].mean(0)) if (which == k).sum() >= enough else np.nan for k in range(COURSE[metric])])
+        return np.array([number(table[which == k].mean(0)) if (which == k).sum() >= enough else np.nan for k in range(COURSE_PARTS)])
 
-    gaps = per_part(rows, 1, "gaps", lambda m: m[1])
-    muscle = per_part(rows, 1, "muscle", lambda m: np.log(m[2]))
-    speed = per_part(rows, 1, "speed", lambda m: m[3] / m[4])
-    swings = per_part(rows, 1, "swings", lambda m: np.sqrt(m[6] - m[5] ** 2) / m[5])
-    complexity = per_part(pieces, 2, "complexity", lambda m: m[1])
+    gaps = per_part(rows, 1, lambda m: m[1])
+    muscle = per_part(rows, 1, lambda m: np.log(m[2]))
+    speed = per_part(rows, 1, lambda m: m[3] / m[4])
+    swings = per_part(rows, 1, lambda m: np.sqrt(m[6] - m[5] ** 2) / m[5])
+    complexity = per_part(pieces, 2, lambda m: m[1])
     out = {
         "gaps": gaps,
         "muscle": np.exp(muscle - np.nanmean(muscle)),
@@ -237,7 +235,8 @@ def course(x, blocks) -> dict | None:
         "swings": swings / np.nanmean(swings),
         "complexity": complexity / np.nanmean(complexity),
     }
-    return {k: [r(v, 3 if k == "complexity" else 2) for v in out[k]] for k in COURSE}  # complexity moves by 1-3%
+    # Complexity moves by 1-3%, and the page averages the gaps into minutes, so those two keep a third decimal.
+    return {k: [r(v, 3 if k in ("gaps", "complexity") else 2) for v in out[k]] for k in COURSE}
 
 
 def summarise(path: Path) -> dict:
@@ -370,7 +369,7 @@ def summarise(path: Path) -> dict:
         "state": state,
         # Per band: [during the meditation, after it], own power against the rest before.
         "change": change,
-        # Per metric: one number per part of the meditation (COURSE).
+        # Per metric: one number per 30 s of the meditation (COURSE).
         "course": course(x, blocks) if found else None,
         "checks": {"reactivity": reactivity, "timing": timing},
     }
