@@ -48,12 +48,12 @@
   ::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); }
 
   /* One column, exactly one screen tall. Its width, and the space above and
-     below the title, match the home page's: 37.25rem (65 characters of the serif)
+     below the title, match the home page's: 43rem (75 characters of the serif)
      plus 1rem each side, 4.5rem over the title and 2rem under it (2.5rem and
      1.5rem on narrow screens). In rem, not ch, so it does not move when the web
      font loads. */
   .app {
-    height: 100dvh; max-width: calc(37.25rem + 2rem); margin: 0 auto;
+    height: 100dvh; max-width: calc(43rem + 2rem); margin: 0 auto;
     padding: 4.5rem 1rem clamp(12px, 2.5vh, 28px);
     display: flex; flex-direction: column; gap: var(--gap);
     font: 1.125rem/1.45 var(--serif);
