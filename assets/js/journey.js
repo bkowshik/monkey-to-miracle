@@ -1135,7 +1135,7 @@
     const c = e.single;
     if (c.verdict === "seen") return `A difference is seen in ${nameOf(c.measure)}, ${when(c.phase)}.`;
     if (c.verdict === "early") {
-      const silent = e.more_silent ? `, ${e.more_silent} of them silent` : "";
+      const silent = !e.more_silent ? "" : e.more_sittings === 1 ? ", a silent one" : `, ${e.more_silent} of them silent`;
       return `No difference is seen, but it is too early to say there is none: that takes at least ${e.more_sittings} more ${e.more_sittings === 1 ? "sitting" : "sittings"}${silent}.`;
     }
     const { caught } = e.planted;
