@@ -7,25 +7,32 @@ scripts/journey.py runs the same checks after every recording and publishes thei
 verdicts on the Journey page. This prints the numbers behind them. It uses the EEG
 channel only and writes nothing.
 
-Alpha falls through every sitting, so a change from "before" to "during" proves
-little. The checks, with rules that stay the same as days are added:
+Three questions are asked of every sitting (QUESTIONS):
 
-1. One by one: does any measure differ between the two kinds of day, during or after
-   the meditation? Relabels the days in every possible way. p is the share of
-   labellings in which luck gives some measure a gap as large as the real one, so
-   looking at many measures is paid for. This check decides whether a difference is seen.
-2. Together: do the silent days stand out over all measures? The same relabelling,
-   on the average gap. It finds small changes spread over many measures, and misses a
-   large change in one: in made-up sittings it missed alpha doubling over 40 days.
+- minutes: what changes through the seven minutes, the seventh against the first;
+- rests: what the sitting leaves behind, the rest after against the rest before;
+- meditation: what sets the seven minutes apart from the two rests together. The
+  meditation sits midway between the rests, so a steady drift nearly cancels here.
+
+Alpha falls through every sitting, so none of the three proves anything on meditation
+days alone. Each is put to the silent days, by checks with rules that stay the same
+as days are added:
+
+1. One by one: for each question, does any measure differ between the two kinds of
+   day? Relabels the days in every possible way. p is the share of labellings in
+   which luck gives some measure, in any of the questions, a gap as large as the real
+   one, so looking at many measures and three questions is paid for. This check
+   decides whether a difference is seen.
+2. Together: do the silent days stand out over all measures and questions? The same
+   relabelling, on the average gap. It finds small changes spread over many measures,
+   and misses a large change in one: in made-up sittings it missed alpha doubling over 40 days.
 3. Planted: alpha is raised by a known amount during the meditation, on meditation
-   days only. An effect the checks miss when it is planted can't be ruled out.
+   days only, and looked for in the third question. An effect the checks miss when it
+   is planted can't be ruled out.
 4. The end: with the cues hidden, does the EEG shift when the meditation ends? Every
    moment from the instructions on is tried as the end, and the true one ranked.
 5. Day to day: is the rest before the sitting drifting with the date? Over every
    order of the days, corrected for all measures.
-
-The report also compares the first minute of the meditation with the seventh, on both
-kinds of day. That is not one of the five checks: it has no verdict and is not published.
 
 BAR is stricter than the usual 0.05 because the checks run after every sitting.
 In simulated sittings with no effect at all, a daily look at check 1 over 60 days
@@ -54,7 +61,12 @@ MAX_ORDERS = 20000  # above this many orders or labellings, draw them at random
 PLANTED = (1.1, 1.25, 1.5, 2.0, 3.0)  # alpha power during the meditation, times this
 SHARP = 1.25  # catching a planted rise this small makes the checks sharp enough
 EDGE_S = 40  # a moment this close to either end of the search can't be tried as the end of the meditation
-PHASES = ("during", "after")
+# name: what it compares
+QUESTIONS = {
+    "minutes": "the seventh minute of the meditation against the first",
+    "rests": "the rest after against the rest before",
+    "meditation": "the meditation against the two rests together",
+}
 
 # name: (what it is, how a difference is shown)
 MEASURES = {
@@ -135,20 +147,15 @@ def measure(x, blocks):
 
 
 def block_means(windows, blocks):
-    """Mean of each measure in the rest before, the meditation and the rest after."""
+    """Mean of each measure in the rest before, the meditation, its first and last minute, and the rest after."""
     def mean(a, z):
         return windows[(windows.t >= a) & (windows.t + J.WIN_S <= z)][list(MEASURES)].mean()
 
-    return pd.DataFrame({k: mean(*blocks[b]) for k, b in
-                         (("before", "closed/pre"), ("during", "meditation"), ("after", "closed/post"))})
-
-
-def first_last(windows, blocks):
-    """Each measure in the first and the last minute of the meditation. None if either has no clean EEG."""
     a, z = blocks["meditation"]
     part = (z - a) / J.MEDITATION_PARTS
-    ends = [windows[(windows.t >= s) & (windows.t + J.WIN_S <= s + part)][list(MEASURES)].mean() for s in (a, z - part)]
-    return [[float(v) for v in m] for m in ends] if np.isfinite(ends).all() else None
+    spans = {"before": blocks["closed/pre"], "during": (a, z), "first": (a, a + part), "last": (z - part, z),
+             "after": blocks["closed/post"]}
+    return pd.DataFrame({k: mean(*span) for k, span in spans.items()})
 
 
 def plant(x, blocks, times):
@@ -181,14 +188,13 @@ def end_rank(windows, blocks):
 
 
 def digest(x, blocks, kind):
-    """All the checks need from one recording, small enough to cache. None if a block has no clean EEG."""
+    """All the checks need from one recording, small enough to cache. None if a block or minute has no clean EEG."""
     def means(signal_, windows=None):
         m = block_means(measure(signal_, blocks) if windows is None else windows, blocks)
         return {col: [float(v) for v in m.loc[list(MEASURES), col]] for col in m}
 
     windows = measure(x, blocks)
-    out = {"kind": kind, "end_rank": end_rank(windows, blocks), "means": {"1": means(x, windows)},
-           "first_last": first_last(windows, blocks)}
+    out = {"kind": kind, "end_rank": end_rank(windows, blocks), "means": {"1": means(x, windows)}}
     if kind == "meditation":
         out["means"].update({f"{k:g}": means(plant(x, blocks, k)) for k in PLANTED})
     values = [v for m in out["means"].values() for col in m.values() for v in col]
@@ -205,12 +211,14 @@ def digest_file(path, summary):
 
 
 def changes(digests, times=1.0):
-    """Change from the rest before, per phase: one row per day, one column per measure."""
-    def of(d, phase):
+    """What each question compares: one row per day, one column per measure."""
+    def of(d):
         m = d["means"].get(f"{times:g}", d["means"]["1"])  # a silent day has nothing planted in it
-        return np.array(m[phase]) - np.array(m["before"])
+        m = {k: np.array(v) for k, v in m.items()}
+        return {"minutes": m["last"] - m["first"], "rests": m["after"] - m["before"],
+                "meditation": m["during"] - (m["before"] + m["after"]) / 2}
 
-    return {p: np.array([of(d, p) for d in digests]) for p in PHASES}
+    return {q: np.array([of(d)[q] for d in digests]) for q in QUESTIONS}
 
 
 def gap(med, sil):
@@ -278,10 +286,10 @@ def day_trend(values):
 def planted_rises(digests, silent):
     """For each planted rise in alpha: is it caught, that is, larger than the 90% range leaves to luck?"""
     i = list(MEASURES).index("alpha")
-    plain = changes(digests)["during"][:, i]
+    plain = changes(digests)["meditation"][:, i]
     out = {}
     for times in PLANTED:
-        v = changes(digests, times)["during"][:, i]
+        v = changes(digests, times)["meditation"][:, i]
         g, lo, _, _ = gap(v[~silent], v[silent])
         out[times] = bool(g - gap(plain[~silent], plain[silent])[0] > g - lo)
     return out
@@ -299,11 +307,13 @@ def checks(digests):
     n, n_sil = len(digests), int(silent.sum())
     if n < 4 or not 0 < n_sil < n:
         return None
-    names = [(m, p) for p in PHASES for m in MEASURES]
-    change = changes(digests)
-    together, single = relabel(np.hstack([change[p] for p in PHASES]), silent)
+    together, single = relabel(np.hstack(list(changes(digests).values())), silent)
     lowest = lowest_p(n - n_sil, n_sil)
-    best = int(np.argmin(single))
+    r = J.r
+    asked = {}
+    for q, p in zip(QUESTIONS, single.reshape(len(QUESTIONS), -1)):
+        best = int(np.argmin(p))
+        asked[q] = {"p": r(p[best]), "lowest": r(lowest), "measure": list(MEASURES)[best], "verdict": verdict(p[best], lowest)}
     sittings, of_silent = sittings_needed(n - n_sil, n_sil)
 
     rises = planted_rises(digests, silent)
@@ -322,15 +332,13 @@ def checks(digests):
     before = np.array([d["means"]["1"]["before"] for d in digests])
     _, drift_p = day_trend(before)
     d = int(np.argmin(drift_p))
-    r = J.r
     return {
         "bar": BAR,
         "measures": len(MEASURES),
         "more_sittings": sittings,
         "more_silent": of_silent,
+        **asked,
         "together": {"p": r(together), "lowest": r(lowest), "verdict": verdict(together, lowest)},
-        "single": {"p": r(single[best]), "lowest": r(lowest), "measure": names[best][0], "phase": names[best][1],
-                   "verdict": verdict(single[best], lowest)},
         "planted": {"caught": caught, "missed": missed, "sharp": SHARP,
                     "verdict": "seen" if caught is not None and caught <= SHARP else "early"},
         "end": {"rank": r(med.mean(), 2), "rank_silent": r(ranks[silent].mean(), 2), "p": r(end_p), "verdict": end},
@@ -349,54 +357,49 @@ def report(digests, silent):
     names = list(MEASURES)
     change = changes(digests)
 
-    print("What every sitting does, against the rest before (days moving the same way)\n")
-    print(f"   {'':34s}{'during':>18s}{'after':>18s}")
+    print("What every sitting does (days moving the same way)\n")
+    print(f"   {'':34s}" + "".join(f"{q:>18s}" for q in QUESTIONS))
     for i, name in enumerate(names):
         label, unit = MEASURES[name]
         cells = []
-        for p in PHASES:
-            v = change[p][:, i]
+        for q in QUESTIONS:
+            v = change[q][:, i]
             same = max((v > 0).sum(), (v < 0).sum())
             cells.append(f"{show(v.mean(), unit):>10s} {same:>3d}/{len(v)}")
-        print(f"   {label:34s}{cells[0]:>18s}{cells[1]:>18s}")
+        print(f"   {label:34s}" + "".join(f"{c:>18s}" for c in cells))
 
     c = checks(digests)
     if c is None:
         print("\nThe checks need at least 4 sittings, with both kinds of day among them.")
         return
 
-    for p in PHASES:
-        g, lo, hi, lean = gap(change[p][~silent], change[p][silent])
-        print(f"\nMeditation days minus silent days, {p}. Lean: how sure the side is; 50% is a coin toss\n")
-        print(f"   {'':34s}{'gap':>10s}{'90% range':>22s}   lean")
-        for i, name in enumerate(names):
-            label, unit = MEASURES[name]
-            sure = max(lean[i], 1 - lean[i])
-            side = "higher" if lean[i] > 0.5 else "lower"
-            flag = "  <-" if sure >= LEAN else ""
-            print(f"   {label:34s}{show(g[i], unit):>10s}{show(lo[i], unit) + ' to ' + show(hi[i], unit):>22s}   {sure:.0%} {side}{flag}")
-        flagged = int((np.maximum(lean, 1 - lean) >= LEAN).sum())
-        print(f"   {flagged} of {len(names)} flagged; luck alone flags about {2 * (1 - LEAN) * len(names):.0f}.")
-
-    minutes = [d["first_last"] for d in digests]
-    if all(minutes):
-        shift = np.array([np.subtract(last, first) for first, last in minutes])
-        _, p = relabel(shift, silent)
-        print("\nThe seventh minute of the meditation against the first: average, days that rise, lowest to highest\n")
-        print(f"   {'':34s}{'meditation days':>40s}{'silent days':>40s}{'p':>8s}")
+    ps = relabel(np.hstack(list(change.values())), silent)[1].reshape(len(QUESTIONS), -1)
+    for (q, asks), p in zip(QUESTIONS.items(), ps):
+        g, lo, hi, lean = gap(change[q][~silent], change[q][silent])
+        print(f"\n{asks[0].upper()}{asks[1:]}: average, days that rise, lowest to highest; then meditation days minus silent days\n")
+        print(f"   {'':34s}{'meditation days':>40s}{'silent days':>40s}{'gap':>10s}{'90% range':>22s}   {'lean':12s}{'p':>6s}")
         for i, name in enumerate(names):
             label, unit = MEASURES[name]
             cells = [f"{show(v.mean(), unit)} {(v > 0).sum()}/{len(v)} ({show(v.min(), unit)} to {show(v.max(), unit)})"
-                     for v in (shift[~silent, i], shift[silent, i])]
-            print(f"   {label:34s}{cells[0]:>40s}{cells[1]:>40s}{p[i]:>8.2f}")
-        print("   p: the share of labellings in which luck gives some measure a gap between the kinds as large as this one.")
+                     for v in (change[q][~silent, i], change[q][silent, i])]
+            sure = max(lean[i], 1 - lean[i])
+            side = f"{sure:.0%} {'higher' if lean[i] > 0.5 else 'lower'}"
+            flag = "  <-" if sure >= LEAN else ""
+            print(f"   {label:34s}{cells[0]:>40s}{cells[1]:>40s}{show(g[i], unit):>10s}"
+                  f"{show(lo[i], unit) + ' to ' + show(hi[i], unit):>22s}   {side:12s}{p[i]:>6.2f}{flag}")
+        flagged = int((np.maximum(lean, 1 - lean) >= LEAN).sum())
+        print(f"   {flagged} of {len(names)} flagged; luck alone flags about {2 * (1 - LEAN) * len(names):.0f}.")
+    print("\n   Lean: how sure the side of the gap is; 50% is a coin toss.")
+    print("   p: the share of labellings in which luck gives some measure, in any question, a gap as large as this one.")
 
     def rise(v):
         return "none" if v is None else f"+{100 * (v - 1):.0f}%"
 
-    t, s, pl, e, d = (c[k] for k in ("together", "single", "planted", "end", "drift"))
+    t, pl, e, d = (c[k] for k in ("together", "planted", "end", "drift"))
     print(f"\nThe checks, against a bar of p = {BAR}\n")
-    print(f"   1. one by one   {s['verdict']:6s} p = {s['p']} for the closest: {MEASURES[s['measure']][0]}, {s['phase']}; the lowest these days allow is {s['lowest']}")
+    for q in QUESTIONS:
+        s = c[q]
+        print(f"   1. {q:12s} {s['verdict']:6s} p = {s['p']} for the closest: {MEASURES[s['measure']][0]}; the lowest these days allow is {s['lowest']}")
     print(f"   2. together     {t['verdict']:6s} p = {t['p']}; the lowest these days allow is {t['lowest']}")
     print(f"   3. planted      {pl['verdict']:6s} smallest rise in alpha caught {rise(pl['caught'])}, largest missed {rise(pl['missed'])}")
     print(f"   4. the end      {e['verdict']:6s} p = {e['p']}; the true end ranks {e['rank']:.0%} of the way down, {e['rank_silent']:.0%} on silent days")

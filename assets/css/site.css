@@ -272,7 +272,7 @@ a { color: inherit; }
 .prose .research th:nth-child(1) { width: 38%; }
 .prose .research th:nth-child(2) { width: 42%; }
 
-/* With and without meditation: four narrower columns, the numbers side by side. */
+/* The comparison tables: four narrower columns, the numbers side by side. */
 .prose .compare th:nth-child(1) { width: 24%; }
 .prose .compare th:nth-child(2) { width: 32%; }
 .prose .compare th:nth-child(3) { width: 26%; }
@@ -466,7 +466,7 @@ a { color: inherit; }
 .key-swatch.cal-meditation { background: var(--kind-meditation); }
 .key-swatch.cal-silent { background: var(--kind-silent); }
 .key-swatch.cal-flag { background: var(--status-warn); border-radius: 50%; }
-/* With and without meditation: one dot per day, over the span of the meditation days. */
+/* Three questions: one dot per day, over the span of the meditation days. */
 .viz-chart .span { stroke: var(--kind-meditation); stroke-width: 8; stroke-linecap: round; opacity: 0.16; }
 .viz-legend .key-strong { color: var(--foreground); font-weight: 600; }
 .viz-legend svg { flex: none; }

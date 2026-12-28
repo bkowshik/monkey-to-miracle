@@ -736,10 +736,15 @@
     });
   }
 
-  // ---------- with and without meditation: the change in each rhythm's own power ----------
+  // ---------- three questions: the change in each rhythm's own power that each one asks about ----------
 
   const change = (v) => (v == null ? "–" : `${signed(Math.round(v * 100))}%`);
-  const PHASES = ["during", "after"];
+  // In the order of QUESTIONS in scripts/effect.py, which is the order of each day's change.
+  const QUESTIONS = [
+    { key: "minutes", asks: "seventh minute against the first" },
+    { key: "rests", asks: "rest after against the rest before" },
+    { key: "meditation", asks: "meditation against the two rests" },
+  ];
 
   function compareChart() {
     const box = document.getElementById("chart-compare");
@@ -748,22 +753,22 @@
     const narrow = box.clientWidth < 520;
     const rowH = 26;
     const gapY = 14;
-    const m = { t: 22, r: 18, b: AXIS_H, l: narrow ? 92 : 124 };
-    const f = frame(box, m.t + STATE.length * 2 * rowH + (STATE.length - 1) * gapY + m.b, m);
+    const m = { t: 22, r: 18, b: AXIS_H, l: narrow ? 104 : 124 };
+    const f = frame(box, m.t + STATE.length * QUESTIONS.length * rowH + (STATE.length - 1) * gapY + m.b, m);
     const all = list.flatMap((d) => STATE.flatMap((b) => d.change[b.key])).filter((v) => v != null);
     const x = scale(Math.min(-0.1, Math.floor(Math.min(...all) * 10 - 0.4) / 10), Math.max(0.1, Math.ceil(Math.max(...all) * 10 + 0.4) / 10), f.x0, f.x1);
     for (const v of ticks(x.invert(f.x0), x.invert(f.x1), narrow ? 4 : 8)) {
       el("line", { class: Math.abs(v) < 1e-9 ? "axis" : "grid", x1: x(v), x2: x(v), y1: f.y1, y2: f.y0 }, f.svg);
       el("text", { x: x(v), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = change(v).replace("±", "");
     }
-    el("text", { x: x(0), y: 12, "text-anchor": "middle" }, f.svg).textContent = "same as the rest before";
-    xTitle(f, "Change in power from the rest before", f.y0);
+    el("text", { x: x(0), y: 12, "text-anchor": "middle" }, f.svg).textContent = "no change";
+    xTitle(f, "Change in power", f.y0);
     const tip = tooltip(box);
     STATE.forEach((b, i) => {
-      PHASES.forEach((phase, j) => {
-        const cy = f.y1 + i * (2 * rowH + gapY) + (j + 0.5) * rowH;
+      QUESTIONS.forEach((question, j) => {
+        const cy = f.y1 + i * (QUESTIONS.length * rowH + gapY) + (j + 0.5) * rowH;
         if (!j) el("text", { class: "panel-title", x: 0, y: cy + 4 }, f.svg).textContent = `${b.key[0].toUpperCase()}${b.key.slice(1)}`;
-        el("text", { class: "row-label", x: f.x0 - 12, y: cy + 4, "text-anchor": "end" }, f.svg).textContent = phase;
+        el("text", { class: "row-label", x: f.x0 - 12, y: cy + 4, "text-anchor": "end" }, f.svg).textContent = question.key;
         // Behind the dots, the span the meditation days cover.
         const med = (KIND.meditation?.days || []).map((d) => d.change?.[b.key][j]).filter((v) => v != null);
         if (med.length > 1) el("line", { class: "span", x1: x(Math.min(...med)), x2: x(Math.max(...med)), y1: cy, y2: cy }, f.svg);
@@ -788,7 +793,7 @@
           near = dots.reduce((a, q) => (Math.abs(x(q.v) - px) < Math.abs(x(a.v) - px) ? q : a), dots[0]);
           if (near && Math.abs(x(near.v) - px) > 28) near = null;
           hoverIn(f.svg, near && near.d.date);
-          if (near) tip.show(px, py, near.d.title, STATE.map((q) => ({ value: change(near.d.change[q.key][j]), label: `${q.key} ${phase}` })));
+          if (near) tip.show(px, py, `${near.d.title}: ${question.asks}`, STATE.map((q) => ({ value: change(near.d.change[q.key][j]), label: q.key })));
           else tip.hide();
         };
         hit.addEventListener("pointermove", move);
@@ -1087,7 +1092,6 @@
     alpha_swing: { name: "how much alpha waxes and wanes" },
   };
   const nameOf = (key) => MEASURE[key]?.name ?? key;
-  const when = (phase) => `${phase} the meditation`;
   const VERDICTS = {
     seen: { tone: "yes", text: "Seen" },
     none: { tone: "none", text: "Not seen" },
@@ -1104,8 +1108,9 @@
     return c.last > c.first ? "rising" : "falling";
   }
 
+  const closest = (c) => `Closest: ${nameOf(c.measure)}. ${shuffles(c.p)} of shuffles do as well.`;
   const FOUND = {
-    single: (c) => `Closest: ${nameOf(c.measure)}, ${when(c.phase)}. ${shuffles(c.p)} of shuffles do as well.`,
+    ...Object.fromEntries(QUESTIONS.map((q) => [q.key, closest])),
     together: (c) => `${shuffles(c.p)} of shuffles do as well.`,
     planted: (c) => (c.caught == null ? `Misses even a ${rise(c.missed)} rise.` : `Catches a ${rise(c.caught)} rise${c.missed == null ? "" : `, misses ${rise(c.missed)}`}.`),
     end: (c) => `The true end ranks ${pct(c.rank)} of the way down the list, and ${pct(c.rank_silent)} on silent days. A guess would land at 50%.`,
@@ -1129,12 +1134,20 @@
     }
   }
 
+  // What one question has found so far, for the line under its heading.
+  const asked = (key) => () => {
+    const c = data.effect?.[key];
+    if (!c) return "";
+    if (c.verdict === "seen") return `Here the meditation days stand apart from the silent days, in ${nameOf(c.measure)}.`;
+    return `Nothing sets the meditation days apart from the silent days so far. ${sentence(nameOf(c.measure))} comes closest: when I shuffle which days were silent, ${shuffles(c.p).toLowerCase()} of shuffles give some measure a gap as large.`;
+  };
+
   function effectInsight() {
     const e = data.effect;
     if (!e) return "";
-    const c = e.single;
-    if (c.verdict === "seen") return `A difference is seen in ${nameOf(c.measure)}, ${when(c.phase)}.`;
-    if (c.verdict === "early") {
+    const seen = QUESTIONS.filter((q) => e[q.key].verdict === "seen");
+    if (seen.length) return `A difference is seen in ${seen.map((q) => `${nameOf(e[q.key].measure)}, the ${q.asks}`).join("; and in ")}.`;
+    if (QUESTIONS.some((q) => e[q.key].verdict === "early")) {
       const silent = !e.more_silent ? "" : e.more_sittings === 1 ? ", a silent one" : `, ${e.more_silent} of them silent`;
       return `No difference is seen, but it is too early to say there is none: that takes at least ${e.more_sittings} more ${e.more_sittings === 1 ? "sitting" : "sittings"}${silent}.`;
     }
@@ -1144,7 +1157,7 @@
 
   effectTable();
 
-  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-strength": strengthInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-effect": effectInsight })) {
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-strength": strengthInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-minutes": asked("minutes"), "insight-rests": asked("rests"), "insight-meditation": asked("meditation"), "insight-effect": effectInsight })) {
     const node = document.getElementById(id);
     if (node) node.textContent = say();
   }
