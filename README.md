@@ -14,9 +14,15 @@ I meditated long before I worked with EEG, and felt what it did for me before I 
 
 **What do seven minutes of meditation do to me, measured in my EEG?**
 
-The answer is what differs between the first minute of the meditation and the seventh: what appears, disappears, grows or shrinks. I credit a difference to the meditation only if it stands apart from silent days, when I sit through the same seven minutes with the app muted and no practice. The gap also has to be one that luck alone would give at most 1 time in 200, counting every measure I looked at. If nothing passes, the answer is that this EEG can't show a difference.
+I ask it three ways, of the same recordings:
 
-The rest before and after, eyes open and closed, is only context for this comparison.
+1. **Through the seven minutes.** What changes from the first minute of the meditation to the seventh: what appears, disappears, grows or shrinks.
+2. **Before and after.** What differs between the eyes-closed rest before the meditation and the one after it. Neither holds any meditation, so a difference is what the sitting leaves behind.
+3. **Meditation against rest.** What sets the seven minutes apart from the two rests taken together.
+
+All three are open, and any of them may come back empty. I credit a difference to the meditation only if it stands apart from silent days, when I sit through the same minutes with the app muted and no practice. The gap also has to be one that luck alone would give at most 1 time in 200, counting every measure I looked at in all three questions. If nothing passes, the answer is that this EEG can't show a difference.
+
+The eyes-open minutes at each end only check that the sensor works.
 
 ## What this is
 

@@ -30,9 +30,11 @@ Per session it keeps:
 - the state of mind: theta, alpha and beta as shares of 4-30 Hz power, in the
   eyes-closed rest before the meditation, in the meditation, and in the eyes-closed
   rest after it, every 30 s;
-- the change in each rhythm's own power, during the meditation and in the rest
-  after it, as a fraction of the rest before. Shares push each other around: one
-  can fall only because another grew. These can't, so days are compared on them;
+- the change in each rhythm's own power that each of the three questions asks about
+  (QUESTIONS in scripts/effect.py): the seventh minute of the meditation against the
+  first, the rest after against the rest before, and the meditation against the two
+  rests together. Shares push each other around: one can fall only because another
+  grew. These can't, so days are compared on them;
 - alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
   median of each 30 s, to the nearest percent;
 - the course of the seven minutes: five metrics from the first second of the meditation to
@@ -46,8 +48,9 @@ Per session it keeps:
   3. the blocks match the timer: time from eyes closing to the final eyes
      opening against the timer's 706 s, and blinks per minute in each block.
 
-Over all sessions it keeps the verdicts of scripts/effect.py: whether the EEG differs
-between meditation days and silent days, by rules that stay the same as days are added.
+Over all sessions it keeps the verdicts of scripts/effect.py: whether the answer to each
+question differs between meditation days and silent days, by rules that stay the same as
+days are added.
 
 The eye edges come from the recording, not the clock: alpha's share stays above
 ALPHA_EYES_CLOSED for 10 s when the eyes close, and below it for 5 s when they open.
@@ -118,7 +121,7 @@ BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
 # left out: on a forehead electrode it is mostly eye movement, even with the eyes closed.
 STATE_BANDS = ("theta", "alpha", "beta")
 STATE_RANGE = (4, 30)
-MEDITATION_PARTS = 7  # scripts/effect.py compares the first and last of this many parts, about a minute each
+MEDITATION_PARTS = 7  # the first and last of this many parts, about a minute each, are compared
 REST_PARTS = 4  # each eyes-closed rest, about two minutes, in steps of about 30 s
 
 # The course of the seven minutes: five metrics, all cut into the same 14 parts of 30 s, so the charts
@@ -336,7 +339,7 @@ def summarise(path: Path) -> dict:
         total = p[(f >= STATE_RANGE[0]) & (f < STATE_RANGE[1])].sum()
         return {b: r(p[(f >= BANDS[b][0]) & (f < BANDS[b][1])].sum() / total, 3) for b in STATE_BANDS}
 
-    # Each rhythm's own power during the meditation and after it, against the rest before: -0.35 is 35% less.
+    # Each rhythm's own power in a stretch, for the changes the three questions ask about.
     def own_power(a, z):
         good = (t >= a) & (t + WIN_S <= z) & ~bad
         p = S[:, good].mean(axis=1) if good.sum() >= 5 else np.full(len(f), np.nan)
@@ -354,7 +357,11 @@ def summarise(path: Path) -> dict:
         during_mean = {b: np.nanmean([np.nan if v is None else v for v in state[b][REST_PARTS:-REST_PARTS]]) for b in STATE_BANDS}
         phases = {b: [whole[0][b], r(during_mean[b], 3), whole[1][b]] for b in STATE_BANDS}
         before, during, after = (own_power(*blocks[k]) for k in ("closed/pre", "meditation", "closed/post"))
-        change = {b: [r(during[b] / before[b] - 1, 2), r(after[b] / before[b] - 1, 2)] for b in STATE_BANDS}
+        minute = (m1 - m0) / MEDITATION_PARTS
+        first, last = own_power(m0, m0 + minute), own_power(m1 - minute, m1)
+        # The two rests together are their geometric mean, as in scripts/effect.py, which averages logs.
+        change = {b: [r(last[b] / first[b] - 1, 2), r(after[b] / before[b] - 1, 2),
+                      r(during[b] / np.sqrt(before[b] * after[b]) - 1, 2)] for b in STATE_BANDS}
 
     # Check 1: alpha reacts to the eyes.
     def ratio(closed, opened):
@@ -391,7 +398,8 @@ def summarise(path: Path) -> dict:
         "state": state,
         # Per band: [the rest before, the meditation, the rest after], the same shares.
         "phases": phases,
-        # Per band: [during the meditation, after it], own power against the rest before.
+        # Per band: the change in own power each question asks about, in the order of QUESTIONS in
+        # scripts/effect.py: -0.35 is 35% less.
         "change": change,
         # Per metric: one number per 30 s of the meditation (COURSE).
         "course": course(x, blocks) if found else None,
@@ -468,7 +476,7 @@ PUBLIC_KEYS = {
     "timing", "drift_s", "blink_ratio",
     # the effect checks: verdicts over all sessions
     "effect", "bar", "measures", "more_sittings", "more_silent", "verdict", "p", "lowest",
-    "single", "measure", "phase", "together", "planted", "caught", "missed", "sharp",
+    "minutes", "rests", "meditation", "measure", "together", "planted", "caught", "missed", "sharp",
     "end", "rank", "rank_silent", "drift", "first", "last",
 }
 
