@@ -318,6 +318,10 @@ a { color: inherit; }
 .viz-figure figcaption { margin-top: 0.9rem; }
 .viz-wide figcaption { margin-left: max(0px, calc(50% - 21.5rem)); }
 
+/* One panel per rhythm: side by side where there is room, else stacked. */
+.viz-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 1.5rem; }
+@media (min-width: 58rem) { .viz-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
 .viz-chart { position: relative; width: 100%; font-family: var(--sans); }
 .viz-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 

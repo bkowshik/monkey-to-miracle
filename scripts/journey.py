@@ -12,7 +12,7 @@ adding a recording and commit _data/journey.json.
 Each recording is summarised once and cached in data/processed/journey-cache/
 (local, like the raw data), so a daily run only reads the new recording. The
 cache is redone when the recording or either script changes; --rebuild redoes all.
-About 1.2 KB of summary per session: 100 sessions add about 120 KB to the page.
+About 1.5 KB of summary per session: 100 sessions add about 150 KB to the page.
 
 The summary is public, so it holds only coarse, relative numbers: shares of
 power, frequencies, ratios, times and counts. Nothing in it is in the
@@ -35,6 +35,8 @@ Per session it keeps:
   first, the rest after against the rest before, and the meditation against the two
   rests together. Shares push each other around: one can fall only because another
   grew. These can't, so days are compared on them;
+- the same change in more detail, for two of the questions: each rhythm in every minute of
+  the meditation against the first, and every 1 Hz of the rest after against the rest before;
 - alpha share over time: 8-12 Hz power as a share of 1-40 Hz power, the
   median of each 30 s, to the nearest percent;
 - the course of the seven minutes: five metrics from the first second of the meditation to
@@ -121,7 +123,7 @@ BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30)}
 # left out: on a forehead electrode it is mostly eye movement, even with the eyes closed.
 STATE_BANDS = ("theta", "alpha", "beta")
 STATE_RANGE = (4, 30)
-MEDITATION_PARTS = 7  # the first and last of this many parts, about a minute each, are compared
+MEDITATION_PARTS = 7  # about a minute each; every part is compared with the first
 REST_PARTS = 4  # each eyes-closed rest, about two minutes, in steps of about 30 s
 
 # The course of the seven minutes: five metrics, all cut into the same 14 parts of 30 s, so the charts
@@ -339,13 +341,16 @@ def summarise(path: Path) -> dict:
         total = p[(f >= STATE_RANGE[0]) & (f < STATE_RANGE[1])].sum()
         return {b: r(p[(f >= BANDS[b][0]) & (f < BANDS[b][1])].sum() / total, 3) for b in STATE_BANDS}
 
-    # Each rhythm's own power in a stretch, for the changes the three questions ask about.
-    def own_power(a, z):
+    # Power in a stretch, by frequency and by rhythm, for the changes the three questions ask about.
+    def spectrum(a, z):
         good = (t >= a) & (t + WIN_S <= z) & ~bad
-        p = S[:, good].mean(axis=1) if good.sum() >= 5 else np.full(len(f), np.nan)
+        return S[:, good].mean(axis=1) if good.sum() >= 5 else np.full(len(f), np.nan)
+
+    def own_power(a, z):
+        p = spectrum(a, z)
         return {b: p[(f >= BANDS[b][0]) & (f < BANDS[b][1])].sum() for b in STATE_BANDS}
 
-    state = phases = change = None
+    state = phases = change = by_minute = by_hz = None
     if found:
         m0, m1 = blocks["meditation"]
         cut = lambda a, z, n: [(a + (z - a) * i / n, a + (z - a) * (i + 1) / n) for i in range(n)]
@@ -357,11 +362,15 @@ def summarise(path: Path) -> dict:
         during_mean = {b: np.nanmean([np.nan if v is None else v for v in state[b][REST_PARTS:-REST_PARTS]]) for b in STATE_BANDS}
         phases = {b: [whole[0][b], r(during_mean[b], 3), whole[1][b]] for b in STATE_BANDS}
         before, during, after = (own_power(*blocks[k]) for k in ("closed/pre", "meditation", "closed/post"))
-        minute = (m1 - m0) / MEDITATION_PARTS
-        first, last = own_power(m0, m0 + minute), own_power(m1 - minute, m1)
+        minutes = [own_power(a, z) for a, z in cut(m0, m1, MEDITATION_PARTS)]
+        first, last = minutes[0], minutes[-1]
         # The two rests together are their geometric mean, as in scripts/effect.py, which averages logs.
         change = {b: [r(last[b] / first[b] - 1, 2), r(after[b] / before[b] - 1, 2),
                       r(during[b] / np.sqrt(before[b] * after[b]) - 1, 2)] for b in STATE_BANDS}
+        by_minute = {b: [r(m[b] / first[b] - 1, 2) for m in minutes] for b in STATE_BANDS}
+        pre, post = ([p[(f >= hz) & (f < hz + 1)].sum() for hz in range(*STATE_RANGE)]
+                     for p in (spectrum(*blocks["closed/pre"]), spectrum(*blocks["closed/post"])))
+        by_hz = [r(b / a - 1, 2) for a, b in zip(pre, post)]
 
     # Check 1: alpha reacts to the eyes.
     def ratio(closed, opened):
@@ -401,6 +410,9 @@ def summarise(path: Path) -> dict:
         # Per band: the change in own power each question asks about, in the order of QUESTIONS in
         # scripts/effect.py: -0.35 is 35% less.
         "change": change,
+        # The first question minute by minute, per band, and the second for every 1 Hz of STATE_RANGE.
+        "by_minute": by_minute,
+        "by_hz": by_hz,
         # Per metric: one number per 30 s of the meditation (COURSE).
         "course": course(x, blocks) if found else None,
         "checks": {"reactivity": reactivity, "timing": timing},
@@ -454,6 +466,8 @@ def public(s: dict) -> dict:
         "state": s["state"],
         "phases": s["phases"],
         "change": s["change"],
+        "by_minute": s["by_minute"],
+        "by_hz": s["by_hz"],
         "course": s["course"],
         "checks": {
             "reactivity": {k: c["reactivity"][k] for k in ("pre", "post", "ok")},
@@ -469,7 +483,7 @@ PUBLIC_KEYS = {
     "updated", "sessions", "cues", "steps", "t", "label", "instructions_s", "thresholds", "days",
     *THRESHOLDS,
     # per session
-    "date", "kind", "alpha", "share", "state", "phases", "change", *STATE_BANDS, "checks",
+    "date", "kind", "alpha", "share", "state", "phases", "change", "by_minute", "by_hz", *STATE_BANDS, "checks",
     "course", *COURSE,
     # checks
     "reactivity", "pre", "post", "ok", "baseline", "alpha_centre_hz", "median_centre_hz",
