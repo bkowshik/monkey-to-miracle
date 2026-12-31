@@ -1047,7 +1047,7 @@
   }
 
   // Does alpha fall without the meditation too? The rule was set before the first silent day:
-  // a fall like the meditation days' points to sitting with the eyes closed, no fall to the
+  // a fall like the meditation days' shows it doesn't need the audio, no fall points to the
   // audio or the meditation, and anything between settles nothing.
   const SILENT_PLANNED = 4; // raised from 3 after the first: scripts/effect.py can't reach its bar with fewer
   const LEVEL = 0.1; // a change smaller than this is level
@@ -1063,10 +1063,10 @@
     const s = median(silent);
     const same = s <= Math.max(...med);
     const told = [...med, ...silent].every((v) => v < 0)
-      ? `By the end, alpha's own power is ${span(silent)} lower without the meditation and ${span(med)} lower with it`
-      : `By the end, alpha's own power has changed by ${change(s)} without the meditation and ${change(median(med))} with it`;
+      ? `By the end, alpha's own power is ${span(silent)} lower on silent days and ${span(med)} lower on meditation days`
+      : `By the end, alpha's own power has changed by ${change(s)} on silent days and ${change(median(med))} on meditation days`;
     const reading = same
-      ? ", so the fall seems to come from sitting with the eyes closed, not from meditating"
+      ? ", so the fall doesn't need the voice, the music or the words"
       : Math.abs(s) < LEVEL
         ? ", so the audio or the meditation seems to lower it"
         : ", too far between to say which causes it";
