@@ -517,6 +517,18 @@
     };
   }
 
+  // A list of numbers as a line, broken where one is missing. x places a number by its position, y by its value.
+  const linePath = (x, y) => (vals) => {
+    let p = "";
+    let pen = false;
+    vals.forEach((v, k) => {
+      if (v == null) return (pen = false);
+      p += `${pen ? "L" : "M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`;
+      pen = true;
+    });
+    return p;
+  };
+
   // Draws each kind's days and its strong line, and returns the strong values, one list per kind.
   // values(d) gives a day's numbers along the chart; path turns a list of numbers into a line.
   function kindLines(f, values, path) {
@@ -611,16 +623,7 @@
     yTitle(f, "Share of signal", f.y1, f.y0);
 
     const grid = STEPS.map((s) => s.mid);
-    const path = (vals) => {
-      let p = "";
-      let pen = false;
-      vals.forEach((v, k) => {
-        if (v == null) return (pen = false);
-        p += `${pen ? "L" : "M"}${x(grid[k]).toFixed(1)},${y(Math.min(0.8, v)).toFixed(1)}`;
-        pen = true;
-      });
-      return p;
-    };
+    const path = linePath((k) => x(grid[k]), (v) => y(Math.min(0.8, v)));
     const strong = kindLines(f, (d) => d.alpha.share, path);
 
     legend(document.getElementById("alpha-legend"), [...kindKey(), ...stats.key]);
@@ -701,16 +704,7 @@
       minuteAxis(f, minutes, bottom);
       yTitle(f, "Share of 4–30 Hz", top, bottom);
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
-      const path = (vals) => {
-        let p = "";
-        let pen = false;
-        vals.forEach((v, k) => {
-          if (v == null) return (pen = false);
-          p += `${pen ? "L" : "M"}${at(k).toFixed(1)},${y(v).toFixed(1)}`;
-          pen = true;
-        });
-        return p;
-      };
+      const path = linePath(at, y);
       const strong = kindLines(f, (d) => (d.state ? d.state[b.key] : blank), path);
 
       stats.row(top - 9, (kind) => phases(b.key, kind).map(pct));
@@ -840,6 +834,117 @@
     legend(document.getElementById("compare-legend"), KINDS.map((k) => ({ shape: k.shape, color: k.color, label: strongLabel(k) })));
   }
 
+  // ---------- one chart for each question: the path behind its change ----------
+
+  // On a log scale, so half as much and twice as much sit equally far from no change.
+  const LEVELS = [-0.5, -0.25, 0, 0.5, 1, 2, 4];
+  const lift = (v) => Math.log2(1 + v);
+
+  // Every day's changes along one x axis. all: every number the y axis must hold, so panels side by side share a scale.
+  // at: where each number falls on the x axis; dress(f, x) draws what is particular to the chart.
+  function changeChart(box, { head, all, axis, domain, at, values, where, dress }) {
+    const f = frame(box, head + 140 + AXIS_H, { t: head, b: AXIS_H, ...EDGE });
+    const lifts = all.filter((v) => v != null).map(lift);
+    const pad = (Math.max(...lifts) - Math.min(...lifts)) * 0.06;
+    const log = scale(Math.min(...lifts) - pad, Math.max(...lifts) + pad, f.y0, f.y1);
+    const y = (v) => log(lift(v));
+    const x = scale(...domain, f.x0, f.x1);
+    dress(f, x);
+    gridY(f, y, LEVELS.filter((v) => y(v) > f.y1 && y(v) < f.y0), (v) => (v ? change(v) : "0%"));
+    el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: y(0), y2: y(0) }, f.svg);
+    yTitle(f, axis, f.y1, f.y0);
+    const px = at.map(x);
+    const list = (d) => values(d) ?? at.map(() => null); // a day whose eye edges were not found
+    lineHover(f, box, {
+      index: (p) => px.reduce((a, q, k) => (Math.abs(q - p) < Math.abs(px[a] - p) ? k : a), 0),
+      x: (k) => px[k],
+      y,
+      value: (d, k) => list(d)[k],
+      fmt: change,
+      where,
+      strong: kindLines(f, list, linePath((k) => px[k], y)),
+    });
+  }
+
+  // A rhythm's name and, under it, each kind's median change for one question; stacked puts each kind on its own line.
+  function rhythmHead(f, x0, key, question, stacked) {
+    const j = QUESTIONS.findIndex((q) => q.key === question);
+    const top = f.y1 - 9 - (stacked ? 14 * (KINDS.length - 1) : 0);
+    el("text", { class: "panel-title", x: x0, y: top - 16 }, f.svg).textContent = sentence(key);
+    KINDS.forEach((k, i) => {
+      const [left, y] = stacked ? [x0, top + 14 * i] : [x0 + 60 * i, top];
+      marker(f.svg, k.shape, left + 5, y - 4, 4, k.color);
+      el("text", { class: "panel-stat panel-stat-value", x: left + 14, y }, f.svg).textContent = change(median(k.days.map((d) => d.change?.[key][j])));
+    });
+  }
+
+  // Each minute of the meditation against the first.
+  const minutesChart = (key) => () =>
+    changeChart(document.getElementById(`chart-minutes-${key}`), {
+      head: 40,
+      all: days.flatMap((d) => STATE.flatMap((b) => d.by_minute?.[b.key] ?? [])),
+      axis: "vs 1st minute",
+      domain: [0, SEVEN],
+      at: MINUTES.slice(1).map((m) => m - 0.5),
+      values: (d) => d.by_minute?.[key],
+      where: (k) => `minute ${k + 1}`,
+      dress(f, x) {
+        rhythmHead(f, f.x0, key, "minutes");
+        const minutes = MINUTES.map((m) => ({ label: `${m}`, x: x(m) }));
+        minuteLines(f, minutes, f.y1, f.y0);
+        minuteAxis(f, minutes, f.y0);
+      },
+    });
+
+  // The rest after against the rest before, 1 Hz at a time. An octave is as wide at 4 Hz as at 15.
+  const BANDS = { theta: [4, 8], alpha: [8, 12], beta: [12, 30] };
+  function hzChart() {
+    const box = document.getElementById("chart-hz");
+    const narrow = isNarrow(box);
+    changeChart(box, {
+      head: narrow ? 54 : 40,
+      all: days.flatMap((d) => d.by_hz ?? []),
+      axis: "After vs before",
+      domain: [BANDS.theta[0], BANDS.beta[1]].map(Math.log2),
+      at: Array.from({ length: BANDS.beta[1] - BANDS.theta[0] }, (_, k) => Math.log2(BANDS.theta[0] + k + 0.5)),
+      values: (d) => d.by_hz,
+      where: (k) => `${BANDS.theta[0] + k}–${BANDS.theta[0] + k + 1} Hz`,
+      dress(f, x) {
+        for (const [key, [from]] of Object.entries(BANDS)) {
+          const x0 = x(Math.log2(from));
+          rhythmHead(f, x0, key, "rests", narrow);
+          el("line", { class: "axis", x1: x0, x2: x0, y1: f.y1, y2: f.y0 }, f.svg);
+        }
+        for (const hz of [4, 6, 8, 10, 12, 15, 20, 25, 30]) el("text", { x: x(Math.log2(hz)), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = hz;
+        xTitle(f, "Frequency, Hz", f.y0);
+      },
+    });
+  }
+
+  // The rest before, the meditation and the rest after, each against the two rests together: their geometric mean,
+  // so the rests sit equally far from it, one on each side.
+  const apart = (d, key) => {
+    if (!d.change) return null;
+    const [, rests, meditation] = d.change[key];
+    return [1 / Math.sqrt(1 + rests) - 1, meditation, Math.sqrt(1 + rests) - 1];
+  };
+  const apartChart = (key) => () =>
+    changeChart(document.getElementById(`chart-apart-${key}`), {
+      head: 40,
+      all: days.flatMap((d) => STATE.flatMap((b) => apart(d, b.key) ?? [])),
+      axis: "vs the two rests",
+      domain: [0, 3],
+      at: [0.5, 1.5, 2.5],
+      values: (d) => apart(d, key),
+      where: (k) => ["rest before", "meditation", "rest after"][k],
+      dress(f, x) {
+        rhythmHead(f, f.x0, key, "meditation");
+        el("rect", { x: x(1), y: f.y1, width: x(2) - x(1), height: f.y0 - f.y1 }, f.svg).style.fill = "var(--band-meditation)";
+        ["before", "meditation", "after"].forEach((name, k) => (el("text", { x: x(k + 0.5), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = name));
+        xTitle(f, "Part of the sitting", f.y0);
+      },
+    });
+
   // ---------- through the seven minutes: five metrics, all in the same 30 s steps ----------
 
   // The number of steps is the length of each list; scripts/journey.py sets it (COURSE_PARTS).
@@ -897,16 +1002,7 @@
       minuteAxis(f, minutes, bottom);
       yTitle(f, m.axis, top, bottom);
       el("line", { class: "axis", x1: f.x0, x2: f.x1, y1: bottom, y2: bottom }, f.svg);
-      const path = (vals) => {
-        let p = "";
-        let pen = false;
-        vals.forEach((v, k) => {
-          if (v == null) return (pen = false);
-          p += `${pen ? "L" : "M"}${x(at(k)).toFixed(1)},${y(to(v)).toFixed(1)}`;
-          pen = true;
-        });
-        return p;
-      };
+      const path = linePath((k) => x(at(k)), (v) => y(to(v)));
       const strong = kindLines(f, (d) => (d.course ? d.course[m.key] : Array(n).fill(null)), path);
       return { ...m, top, bottom, n, at, strong, y: (v) => y(to(v)) };
     });
@@ -1177,6 +1273,16 @@
     return `Nothing sets the meditation days apart from the silent days so far. ${sentence(nameOf(c.measure))} comes closest: when I shuffle which days were silent, ${shuffles(c.p).toLowerCase()} of shuffles give some measure a gap as large.`;
   };
 
+  // Alpha's peak moves up: less power just under 10 Hz, more just above 11 Hz.
+  function hzInsight() {
+    const list = days.filter((d) => d.by_hz);
+    const count = (hz, sign) => {
+      const n = list.filter((d) => sign * d.by_hz[hz - BANDS.theta[0]] > 0).length;
+      return n === list.length ? `all ${n}` : `${n} of ${list.length}`;
+    };
+    return list.length ? `Alpha also speeds up: power at 9–10 Hz fell on ${count(9, -1)} days, and at 11–12 Hz it rose on ${count(11, 1)}.` : "";
+  }
+
   function effectInsight() {
     const e = data.effect;
     if (!e) return "";
@@ -1192,7 +1298,7 @@
 
   effectTable();
 
-  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-strength": strengthInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-minutes": asked("minutes"), "insight-rests": asked("rests"), "insight-meditation": asked("meditation"), "insight-effect": effectInsight })) {
+  for (const [id, say] of Object.entries({ "insight-habit": habitInsight, "insight-sensor": sensorInsight, "insight-strength": strengthInsight, "insight-state": stateInsight, "insight-compare": compareInsight, "insight-latest": latestInsight, "insight-course": courseInsight, "insight-minutes": asked("minutes"), "insight-hz": hzInsight, "insight-rests": asked("rests"), "insight-meditation": asked("meditation"), "insight-effect": effectInsight })) {
     const node = document.getElementById(id);
     if (node) node.textContent = say();
   }
@@ -1205,7 +1311,12 @@
     "chart-compare": compareChart,
     "chart-course": courseChart,
     "chart-alpha": alphaChart,
+    "chart-hz": hzChart,
+    ...Object.fromEntries(STATE.flatMap(({ key }) => [[`chart-minutes-${key}`, minutesChart(key)], [`chart-apart-${key}`, apartChart(key)]])),
   };
+  for (const [id, numbers] of [["minutes", "7th minute against 1st"], ["hz", "each rhythm, after against before"], ["apart", "meditation against the two rests"]]) {
+    legend(document.getElementById(`${id}-legend`), [...kindKey(), { plain: true, label: `Numbers: ${numbers}` }]);
+  }
   // Labels are placed by their measured width, so draw again once the web fonts are in.
   if (document.fonts && document.fonts.status !== "loaded") {
     document.fonts.ready.then(() => {
