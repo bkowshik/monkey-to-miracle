@@ -465,6 +465,58 @@
   const strongLabel = (k) => (k.days.length > 1 ? `${k.key} median` : `${k.key}, ${k.days[0].label}`);
   const kindKey = () => KINDS.map((k) => ({ color: k.color, label: strongLabel(k) }));
 
+  // The medians in a panel's title row, such as before → during → after: each kind's numbers sit in columns as wide
+  // as their headings, so the arrows line up all the way down. Too narrow for that, they go on a line under the title.
+  const isNarrow = (box) => box.clientWidth < 640;
+  const headH = (narrow) => (narrow ? 40 : 24); // a panel's title, with its numbers beside it or under it
+  const headingH = (narrow) => (narrow ? 0 : 14); // the columns' headings, over the numbers; in the legend where it's narrow
+  const ARROW = 20;
+  function medianStats(f, names, narrow) {
+    const widths = names.map((name) => {
+      const t = el("text", { class: "panel-stat" }, f.svg);
+      t.textContent = name;
+      const w = t.getComputedTextLength() || textWidth(name);
+      t.remove();
+      return Math.max(w, 26);
+    });
+    const wide = widths.reduce((a, w) => a + w, (names.length - 1) * ARROW);
+    const cols = KINDS.map((_, i) => {
+      const left = f.x1 - wide - (KINDS.length - 1 - i) * (wide + 36);
+      const at = widths.map((w, j) => left + widths.slice(0, j).reduce((a, v) => a + v + ARROW, 0) + w / 2);
+      return { left, at, arrows: at.slice(1).map((_, j) => at[j] + widths[j] / 2 + ARROW / 2) };
+    });
+    const statRow = (col, y, texts, cls) => {
+      texts.forEach((v, j) => (el("text", { class: `panel-stat ${cls}`, x: col.at[j], y, "text-anchor": "middle" }, f.svg).textContent = v));
+      col.arrows.forEach((ax) => (el("text", { class: "panel-stat", x: ax, y, "text-anchor": "middle" }, f.svg).textContent = "→"));
+    };
+    return {
+      headings(y) {
+        if (!narrow) cols.forEach((col) => statRow(col, y, names, ""));
+      },
+      // values(kind) gives one kind's numbers, as text.
+      row(y, values) {
+        if (narrow) {
+          const stat = el("text", { class: "panel-stat", x: f.x0, y }, f.svg);
+          KINDS.forEach((kind, i) => {
+            el("tspan", {}, stat).textContent = i ? "     " : "";
+            el("tspan", {}, stat).textContent = kind.shape === "circle" ? "● " : "◆ ";
+            stat.lastChild.style.fill = kind.color;
+            values(kind).forEach((v, j) => {
+              if (j) el("tspan", {}, stat).textContent = " → ";
+              el("tspan", { class: "panel-stat-value" }, stat).textContent = v;
+            });
+          });
+        } else {
+          KINDS.forEach((kind, i) => {
+            marker(f.svg, kind.shape, cols[i].left - 9, y - 4, 4, kind.color);
+            statRow(cols[i], y, values(kind), "panel-stat-value");
+          });
+        }
+      },
+      key: narrow ? [{ plain: true, label: `Numbers: ${names.join(" → ")}` }] : [],
+    };
+  }
+
   // Draws each kind's days and its strong line, and returns the strong values, one list per kind.
   // values(d) gives a day's numbers along the chart; path turns a list of numbers into a line.
   function kindLines(f, values, path) {
@@ -529,10 +581,17 @@
     });
   }
 
+  // The median day's alpha share in one stretch of the timer, from the points drawn in it.
+  function alphaShare(list, from, to) {
+    const inside = (_, k) => STEPS[k].from >= from && STEPS[k].to <= to;
+    return median(list.map((d) => median(d.alpha.share.filter(inside))));
+  }
+
   function alphaChart() {
     const box = document.getElementById("chart-alpha");
     const tlH = timelineH(box.clientWidth);
-    const head = 24; // the title, between the timeline and the plot as in the charts below
+    const narrow = isNarrow(box);
+    const head = headingH(narrow) + headH(narrow); // between the timeline and the plot
     const f = frame(box, tlH + head + panelHeight(box.clientWidth) + AXIS_H, { t: tlH + head, b: AXIS_H, ...EDGE });
     const x = scale(0, X_MAX, f.x0, f.x1);
     const y = scale(0, 0.8, f.y0, f.y1);
@@ -541,7 +600,10 @@
       if (b.fill) el("rect", { x: x(b.from), y: f.y1, width: x(b.to) - x(b.from), height: f.y0 - f.y1 }, f.svg).style.fill = b.fill;
     }
     timeline(f, TIMER_BLOCKS.map((b) => ({ kind: b.kind, x0: x(b.from), x1: x(b.to) })), f.y1 - head - 2);
-    el("text", { class: "panel-title", x: f.x0, y: f.y1 - 9 }, f.svg).textContent = "Alpha · share of the whole signal";
+    el("text", { class: "panel-title", x: f.x0, y: f.y1 - (narrow ? 25 : 9) }, f.svg).textContent = "Alpha · share of the whole signal";
+    const stats = medianStats(f, ["open", "closed", "open"], narrow);
+    stats.headings(f.y1 - 23);
+    stats.row(f.y1 - 9, (kind) => [[0, CLOSE], [CLOSE, OPEN], [OPEN, X_MAX]].map(([from, to]) => pct(alphaShare(kind.days, from, to))));
     gridY(f, y, [0, 0.2, 0.4, 0.6, 0.8], pct);
     const minutes = TIMER_MINUTES.map((m) => ({ ...m, x: x(m.t) }));
     minuteLines(f, minutes, f.y1, f.y0);
@@ -561,7 +623,7 @@
     };
     const strong = kindLines(f, (d) => d.alpha.share, path);
 
-    legend(document.getElementById("alpha-legend"), kindKey());
+    legend(document.getElementById("alpha-legend"), [...kindKey(), ...stats.key]);
     lineHover(f, box, {
       index: (px) => Math.max(0, STEPS.findLastIndex((s) => s.from <= x.invert(px))),
       x: (k) => x(grid[k]),
@@ -594,38 +656,19 @@
     const n = steps.length;
     const where = (k) => `${steps[k].to <= PLAY ? "before · " : steps[k].from >= END ? "after · " : ""}${stepName(steps[k])}`;
 
-    const narrow = box.clientWidth < 640; // too narrow for a panel's title and its numbers on one line
+    const narrow = isNarrow(box);
     const panelH = panelHeight(box.clientWidth);
-    const head = narrow ? 40 : 24; // each panel's title, with its summary beside it or under it
+    const head = headH(narrow);
     const gapY = 12;
-    const heading = narrow ? 0 : 14; // "before → during → after", over the numbers; in the legend where it's narrow
+    const heading = headingH(narrow);
     const top0 = timelineH(box.clientWidth) + 2 + heading;
     const f = frame(box, top0 + STATE.length * (head + panelH + AXIS_H) + (STATE.length - 1) * gapY, { t: top0, b: AXIS_H, ...EDGE });
     const x = scale(CLOSE, OPEN, f.x0, f.x1);
     const at = (k) => x(steps[k].mid);
     const minutes = TIMER_MINUTES.filter((m) => m.t >= CLOSE && m.t <= OPEN).map((m) => ({ ...m, x: x(m.t) }));
 
-    // Each kind's three numbers sit in columns as wide as their headings, so the arrows line up all the way down.
-    const NAMES = ["before", "during", "after"];
-    const ARROW = 20;
-    const widths = NAMES.map((name) => {
-      const t = el("text", { class: "panel-stat" }, f.svg);
-      t.textContent = name;
-      const w = t.getComputedTextLength() || textWidth(name);
-      t.remove();
-      return Math.max(w, 26);
-    });
-    const wide = widths.reduce((a, w) => a + w, 2 * ARROW);
-    const cols = KINDS.map((_, i) => {
-      const left = f.x1 - wide - (KINDS.length - 1 - i) * (wide + 36);
-      const at = widths.map((w, j) => left + widths.slice(0, j).reduce((a, v) => a + v + ARROW, 0) + w / 2);
-      return { left, at, arrows: [0, 1].map((j) => at[j] + widths[j] / 2 + ARROW / 2) };
-    });
-    const statRow = (col, y, texts, cls) => {
-      texts.forEach((v, j) => (el("text", { class: `panel-stat ${cls}`, x: col.at[j], y, "text-anchor": "middle" }, f.svg).textContent = v));
-      col.arrows.forEach((ax) => (el("text", { class: "panel-stat", x: ax, y, "text-anchor": "middle" }, f.svg).textContent = "→"));
-    };
-    if (!narrow) cols.forEach((col) => statRow(col, top0 + 1, NAMES, ""));
+    const stats = medianStats(f, ["before", "during", "after"], narrow);
+    stats.headings(top0 + 1);
 
     const restX1 = x(PLAY);
     const medX0 = x(MEDITATE);
@@ -670,28 +713,11 @@
       };
       const strong = kindLines(f, (d) => (d.state ? d.state[b.key] : blank), path);
 
-      // The summary: each kind's median day before, during and after.
-      if (narrow) {
-        const stat = el("text", { class: "panel-stat", x: f.x0, y: top - 9 }, f.svg);
-        KINDS.forEach((kind, i) => {
-          el("tspan", {}, stat).textContent = i ? "     " : "";
-          el("tspan", {}, stat).textContent = kind.shape === "circle" ? "● " : "◆ ";
-          stat.lastChild.style.fill = kind.color;
-          phases(b.key, kind).forEach((v, j) => {
-            if (j) el("tspan", {}, stat).textContent = " → ";
-            el("tspan", { class: "panel-stat-value" }, stat).textContent = pct(v);
-          });
-        });
-      } else {
-        KINDS.forEach((kind, i) => {
-          marker(f.svg, kind.shape, cols[i].left - 9, top - 13, 4, kind.color);
-          statRow(cols[i], top - 9, phases(b.key, kind).map(pct), "panel-stat-value");
-        });
-      }
+      stats.row(top - 9, (kind) => phases(b.key, kind).map(pct));
       return { ...b, top, bottom, y, strong };
     });
 
-    legend(document.getElementById("state-legend"), [...kindKey(), ...(narrow ? [{ plain: true, label: "Numbers: before → during → after" }] : [])]);
+    legend(document.getElementById("state-legend"), [...kindKey(), ...stats.key]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("path", { class: "crosshair", visibility: "hidden" }, f.svg);
@@ -753,16 +779,19 @@
     const narrow = box.clientWidth < 520;
     const rowH = 26;
     const gapY = 14;
-    const m = { t: 22, r: 18, b: AXIS_H, l: narrow ? 104 : 124 };
+    const colW = narrow ? 40 : 52; // the medians, a column for each kind
+    const m = { t: 22, r: 18 + KINDS.length * colW, b: AXIS_H, l: narrow ? 104 : 124 };
     const f = frame(box, m.t + STATE.length * QUESTIONS.length * rowH + (STATE.length - 1) * gapY + m.b, m);
     const all = list.flatMap((d) => STATE.flatMap((b) => d.change[b.key])).filter((v) => v != null);
     const x = scale(Math.min(-0.1, Math.floor(Math.min(...all) * 10 - 0.4) / 10), Math.max(0.1, Math.ceil(Math.max(...all) * 10 + 0.4) / 10), f.x0, f.x1);
-    for (const v of ticks(x.invert(f.x0), x.invert(f.x1), narrow ? 4 : 8)) {
+    for (const v of ticks(x.invert(f.x0), x.invert(f.x1), narrow ? 2 : 8)) {
       el("line", { class: Math.abs(v) < 1e-9 ? "axis" : "grid", x1: x(v), x2: x(v), y1: f.y1, y2: f.y0 }, f.svg);
       el("text", { x: x(v), y: f.y0 + 18, "text-anchor": "middle" }, f.svg).textContent = change(v).replace("±", "");
     }
     el("text", { x: x(0), y: 12, "text-anchor": "middle" }, f.svg).textContent = "no change";
     xTitle(f, "Change in power", f.y0);
+    const colX = (i) => f.width - (KINDS.length - 1 - i) * colW;
+    KINDS.forEach((k, i) => marker(f.svg, k.shape, colX(i) - 14, 8, 4, k.color));
     const tip = tooltip(box);
     STATE.forEach((b, i) => {
       QUESTIONS.forEach((question, j) => {
@@ -782,10 +811,11 @@
             dots.push({ d, v });
           }
         }
-        for (const k of KINDS) {
+        KINDS.forEach((k, i) => {
           const mid = median(k.days.map((d) => d.change?.[b.key][j]));
           if (k.days.length > 1 && mid != null) marker(marks, k.shape, x(mid), cy, 6, k.color, { class: "mark-median" });
-        }
+          el("text", { class: "panel-stat panel-stat-value", x: colX(i), y: cy + 4, "text-anchor": "end" }, f.svg).textContent = change(mid);
+        });
         const hit = el("rect", { class: "hit", x: f.x0, y: cy - rowH / 2, width: f.x1 - f.x0, height: rowH }, f.svg);
         let near = null;
         const move = (e) => {
@@ -821,17 +851,30 @@
     { key: "complexity", name: "the signal's complexity", title: "Complexity · how hard the signal is to predict", axis: "vs day's average", average: 1, fmt: (v) => (v == null ? "–" : `${signed(+((v - 1) * 100).toFixed(1))}%`) },
   ];
 
+  // One kind of day's median in the first minute and in the seventh, from the points drawn in them.
+  function courseEnds(list, key) {
+    const minute = (d, k) => {
+      const v = d.course[key];
+      const part = v.slice((k * v.length) / SEVEN, ((k + 1) * v.length) / SEVEN).filter((q) => q != null);
+      return part.length ? part.reduce((a, q) => a + q, 0) / part.length : null;
+    };
+    return [0, SEVEN - 1].map((k) => median(list.map((d) => minute(d, k))));
+  }
+
   function courseChart() {
     const box = document.getElementById("chart-course");
     const list = days.filter((d) => d.course);
     if (!list.length) return;
     const panelH = panelHeight(box.clientWidth);
-    const head = 24; // each panel's title
+    const narrow = isNarrow(box);
+    const head = headH(narrow);
     const gapY = 12;
-    const topOf = (i) => i * (head + panelH + AXIS_H + gapY) + head;
+    const topOf = (i) => headingH(narrow) + i * (head + panelH + AXIS_H + gapY) + head;
     const f = frame(box, topOf(COURSE.length) - head - gapY, { t: 0, b: AXIS_H, ...EDGE });
     const x = scale(0, SEVEN, f.x0, f.x1);
     const minutes = MINUTES.map((m) => ({ label: `${m}`, x: x(m) }));
+    const stats = medianStats(f, ["1st minute", "7th minute"], narrow);
+    stats.headings(11);
 
     const panels = COURSE.map((m, i) => {
       const top = topOf(i);
@@ -843,7 +886,8 @@
       const pad = (Math.max(...all) - Math.min(...all)) * 0.06;
       const lo = m.key === "gaps" ? 0 : Math.min(...all) - pad;
       const y = scale(lo, Math.max(...all) + pad, bottom - 2, top + 2);
-      el("text", { class: "panel-title", x: f.x0, y: top - 9 }, f.svg).textContent = m.title;
+      el("text", { class: "panel-title", x: f.x0, y: top - (narrow ? 25 : 9) }, f.svg).textContent = m.title;
+      stats.row(top - 9, (kind) => courseEnds(kind.days.filter((d) => d.course), m.key).map(m.fmt));
       const marks = m.log ? [0.25, 0.5, 1, 2, 4, 8].filter((v) => to(v) >= y.invert(bottom) && to(v) <= y.invert(top)) : ticks(y.invert(bottom), y.invert(top), 4);
       for (const v of marks) {
         el("line", { class: "grid", x1: f.x0, x2: f.x1, y1: y(to(v)), y2: y(to(v)) }, f.svg);
@@ -867,7 +911,7 @@
       return { ...m, top, bottom, n, at, strong, y: (v) => y(to(v)) };
     });
 
-    legend(document.getElementById("course-legend"), kindKey());
+    legend(document.getElementById("course-legend"), [...kindKey(), ...stats.key]);
 
     // Hover: the day whose line is nearest the pointer, in the panel under it.
     const cross = el("path", { class: "crosshair", visibility: "hidden" }, f.svg);
@@ -945,11 +989,7 @@
     const pre = strength("pre");
     const post = strength("post");
     if (pre == null || post == null) return "";
-    // The median day's share in one stretch of the timer, from the points drawn in it.
-    const share = (from, to) => {
-      const inside = (_, k) => STEPS[k].from >= from && STEPS[k].to <= to;
-      return pct(median(days.map((d) => median(d.alpha.share.filter(inside)))));
-    };
+    const share = (from, to) => pct(alphaShare(days, from, to));
     const fact = `${typical}, closing them took it from ${share(0, CLOSE)} of the signal to ${share(CLOSE, PLAY)}, and opening them at the end dropped it from ${share(END, OPEN)} to ${share(OPEN, X_MAX)}`;
     const weakPre = (v) => v == null || v < T.reactivity_min;
     const weakPost = (v) => v == null || v < T.reactivity_post_min;
@@ -1011,12 +1051,7 @@
   function latestInsight() {
     const latest = days.filter((d) => d.course).pop();
     if (!latest) return "";
-    const minute = (d, k) => {
-      const v = d.course.gaps;
-      const part = v.slice((k * v.length) / SEVEN, ((k + 1) * v.length) / SEVEN).filter((q) => q != null);
-      return part.length ? part.reduce((a, q) => a + q, 0) / part.length : null;
-    };
-    const ends = (list) => [0, SEVEN - 1].map((k) => median(list.map((d) => minute(d, k))));
+    const ends = (list) => courseEnds(list, "gaps");
     const [first, end] = ends([latest]);
     if (first == null || end == null) return "";
     const kinds = KINDS.map((k) => [k, k.days.filter((d) => d.course)]).filter(([, list]) => list.length > 1);
