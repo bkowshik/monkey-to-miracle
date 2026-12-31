@@ -20,7 +20,7 @@ I ask it three ways, of the same recordings:
 2. **Before and after.** What differs between the eyes-closed rest before the meditation and the one after it. Neither holds any meditation, so a difference is what the sitting leaves behind.
 3. **Meditation against rest.** What sets the seven minutes apart from the two rests taken together.
 
-All three are open, and any of them may come back empty. I credit a difference to the meditation only if it stands apart from silent days, when I sit through the same minutes with the app muted, and watch my breath or listen to the sounds around me instead. The gap also has to be one that luck alone would give at most 1 time in 200, counting every measure I looked at in all three questions. If nothing passes, the answer is that this EEG can't show a difference.
+All three are open, and any of them may come back empty. I credit a difference to the meditation only if it stands apart from silent days, when I sit through the same minutes with the app muted, and watch my breath, listen to the sounds around me or just sit instead. The gap also has to be one that luck alone would give at most 1 time in 200, counting every measure I looked at in all three questions. If nothing passes, the answer is that this EEG can't show a difference.
 
 The eyes-open minutes at each end only check that the sensor works.
 
